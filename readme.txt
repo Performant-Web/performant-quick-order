@@ -1,0 +1,19 @@
+=== Performant Quick Order for WooCommerce ===
+Tags: quick order, bulk order, order form, sku, woocommerce
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Type or paste SKUs and quantities, and add every line to the WooCommerce cart at once. Each bad line says why; the good ones still go in.
+
+== Description ==
+
+Performant Quick Order for WooCommerce is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.
