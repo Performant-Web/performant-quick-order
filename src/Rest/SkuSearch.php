@@ -75,7 +75,8 @@ final class SkuSearch {
 	 */
 	public static function handle( WP_REST_Request $request ): array {
 		$q = (string) $request->get_param( 'q' );
-		if ( strlen( $q ) < self::MIN_CHARS ) {
+		// Characters, not bytes: SPEC F3 says "fewer than 2 characters", and strlen would let one multibyte character through.
+		if ( mb_strlen( $q ) < self::MIN_CHARS ) {
 			return array();
 		}
 
