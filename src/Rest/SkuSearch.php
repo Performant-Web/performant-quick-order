@@ -1,0 +1,120 @@
+<?php
+/**
+ * SKU suggestions for the form (SPEC F3).
+ *
+ * @package Performant\QuickOrder
+ */
+
+namespace Performant\QuickOrder\Rest;
+
+use Performant\QuickOrder\Access;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Server;
+
+/**
+ * GET performant-quick-order/v1/sku?q=: at most 10 orderable products whose SKU equals or starts with q.
+ */
+final class SkuSearch {
+
+	public const NAMESPACE = 'performant-quick-order/v1';
+	public const LIMIT     = 10;
+	public const MIN_CHARS = 2;
+	public const MAX_CHARS = 100;
+
+	/**
+	 * Hook the route.
+	 */
+	public static function register(): void {
+		add_action( 'rest_api_init', array( self::class, 'register_route' ) );
+	}
+
+	/**
+	 * Register the route.
+	 */
+	public static function register_route(): void {
+		register_rest_route(
+			self::NAMESPACE,
+			'/sku',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( self::class, 'handle' ),
+				'permission_callback' => array( self::class, 'permission' ),
+				'args'                => array(
+					'q' => array(
+						'type'              => 'string',
+						'required'          => true,
+						'maxLength'         => self::MAX_CHARS,
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => static fn( $value ) => trim( sanitize_text_field( (string) $value ) ),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Who may search: anyone the form is open to, with a REST nonce (guests too).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return true|WP_Error
+	 */
+	public static function permission( WP_REST_Request $request ) {
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+		if ( Access::can_use() && is_string( $nonce ) && wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+			return true;
+		}
+		return new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'performant-quick-order' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Answer a search.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return array<int,array{sku:string,name:string,type:string}>
+	 */
+	public static function handle( WP_REST_Request $request ): array {
+		$q = (string) $request->get_param( 'q' );
+		if ( strlen( $q ) < self::MIN_CHARS ) {
+			return array();
+		}
+
+		global $wpdb;
+		// One read: SKU equals or prefixes q (WooCommerce's lookup table), published, simple or variation,
+		// and not Hidden (both exclusion terms) on the product or the variation's parent.
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT l.sku, p.post_title AS name, p.post_type AS type
+				FROM {$wpdb->wc_product_meta_lookup} l
+				INNER JOIN {$wpdb->posts} p ON p.ID = l.product_id
+				INNER JOIN {$wpdb->posts} pp ON pp.ID = IF( p.post_type = 'product_variation', p.post_parent, p.ID )
+				WHERE ( l.sku = %s OR l.sku LIKE %s )
+				AND p.post_status = 'publish' AND pp.post_status = 'publish'
+				AND ( p.post_type = 'product_variation' OR ( p.post_type = 'product' AND EXISTS (
+					SELECT 1 FROM {$wpdb->term_relationships} tr
+					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_type'
+					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id AND t.slug = 'simple'
+					WHERE tr.object_id = p.ID ) ) )
+				AND ( SELECT COUNT(*) FROM {$wpdb->term_relationships} vr
+					INNER JOIN {$wpdb->term_taxonomy} vt ON vt.term_taxonomy_id = vr.term_taxonomy_id AND vt.taxonomy = 'product_visibility'
+					INNER JOIN {$wpdb->terms} vm ON vm.term_id = vt.term_id AND vm.slug IN ( 'exclude-from-catalog', 'exclude-from-search' )
+					WHERE vr.object_id = pp.ID ) < 2
+				ORDER BY l.sku ASC LIMIT %d",
+				$q,
+				$wpdb->esc_like( $q ) . '%',
+				self::LIMIT
+			),
+			ARRAY_A
+		);
+
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$out[] = array(
+				'sku'  => (string) $row['sku'],
+				'name' => (string) $row['name'],
+				'type' => 'product_variation' === $row['type'] ? 'variation' : 'simple',
+			);
+		}
+		return $out;
+	}
+}
