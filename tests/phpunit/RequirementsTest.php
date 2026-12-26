@@ -52,4 +52,28 @@ class RequirementsTest extends WP_UnitTestCase {
 		$this->assertSame( Requirements::MIN_PHP, $data['RequiresPHP'] );
 		$this->assertSame( Requirements::MIN_WP, $data['RequiresWP'] );
 	}
+
+	public function test_missing_woocommerce_is_reported() {
+		$unmet = Requirements::unmet_woocommerce( null );
+		$this->assertCount( 1, $unmet );
+		$this->assertStringContainsString( 'installed and active', $unmet[0] );
+	}
+
+	public function test_old_woocommerce_is_reported() {
+		$unmet = Requirements::unmet_woocommerce( '11.1.0' );
+		$this->assertCount( 1, $unmet );
+		$this->assertStringContainsString( '11.2', $unmet[0] );
+		$this->assertStringContainsString( '11.1.0', $unmet[0] );
+	}
+
+	public function test_supported_woocommerce_has_no_unmet_requirement() {
+		$this->assertSame( array(), Requirements::unmet_woocommerce( '11.2.0' ) );
+		$this->assertSame( array(), Requirements::unmet_woocommerce( '11.3.0-rc.1' ) );
+	}
+
+	public function test_wc_minimum_matches_the_plugin_header() {
+		$header = file_get_contents( PERFQO_FILE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading the local plugin header.
+		$this->assertSame( 1, preg_match( '/^[ \t\/*#@]*WC requires at least:\s*(\S+)/mi', $header, $m ) );
+		$this->assertSame( Requirements::MIN_WC, $m[1] );
+	}
 }
