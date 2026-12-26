@@ -9,7 +9,8 @@
  * - `ajax`: the admin-ajax hooks (`wp_ajax_*`, `wp_ajax_nopriv_*`) named `perfqo_*` or with a
  *   callback in our plugin's folder;
  * - `admin_post`: the same for `admin_post_*` and `admin_post_nopriv_*`;
- * - `rest`: the REST routes under `/performant-quick-order/` or with a callback in our plugin's folder;
+ * - `rest`: the REST routes under `/performant-quick-order/` (not the namespace index core adds) or with a
+ *   callback in our plugin's folder;
  * - `nonce`: with `?nonce_for=<action>`, the current user's nonce for that action, so the spec can
  *   send a valid nonce from a user who lacks the capability.
  *
@@ -85,7 +86,8 @@ function perfqo_e2e_our_hooks( array $prefixes ): array {
 function perfqo_e2e_our_routes(): array {
 	$found = array();
 	foreach ( rest_get_server()->get_routes() as $route => $endpoints ) {
-		$ours = str_starts_with( $route, '/performant-quick-order/' );
+		// The namespace's own index (`/performant-quick-order/v1`) is WordPress core's route listing, not ours.
+		$ours = str_starts_with( $route, '/performant-quick-order/' ) && ! preg_match( '#^/performant-quick-order/v\d+$#', $route );
 		foreach ( $endpoints as $endpoint ) {
 			foreach ( array( 'callback', 'permission_callback' ) as $key ) {
 				$ours = $ours || ( isset( $endpoint[ $key ] ) && perfqo_e2e_is_ours( $endpoint[ $key ] ) );
