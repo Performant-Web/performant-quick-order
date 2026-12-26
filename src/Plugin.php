@@ -33,6 +33,7 @@ final class Plugin {
 
 		Form\Renderer::register();
 		Form\Handler::register();
+		Form\Cacheless::register();
 
 		/**
 		 * Fires once the plugin has booted.

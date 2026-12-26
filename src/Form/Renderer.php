@@ -63,6 +63,10 @@ final class Renderer {
 	 * @return string
 	 */
 	public static function render( ?array $result = null ): string {
+		// The form can sit in a template part or widget that the page's content doesn't reveal, so the
+		// render itself marks the request (SPEC F9). The login link depends on who is looking, too.
+		Cacheless::mark();
+
 		if ( ! Access::can_use() ) {
 			return sprintf(
 				'<p class="perfqo-login"><a href="%s">%s</a></p>',
