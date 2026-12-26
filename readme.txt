@@ -21,3 +21,4 @@ Performant Quick Order for WooCommerce is in development and not yet released.
 * Add all to cart: each line goes through WooCommerce's own add to cart in order; the page shows how many lines were added and keeps each refused line with its reason. Up to 100 lines at a time; an expired form adds nothing and keeps its rows.
 * Pages that show the form send no-cache headers and DONOTCACHEPAGE, so page caches do not share one visitor's form nonce with others.
 * A "Quick Order Form" block (performant/quick-order) in the block editor, printing the same form as the shortcode.
+* WooCommerce → Settings → Products → "Only logged-in customers" (off by default): guests see a log-in link instead of the form. Stored without autoload.
