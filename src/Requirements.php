@@ -16,6 +16,7 @@ final class Requirements {
 
 	const MIN_PHP = '8.0';
 	const MIN_WP  = '6.8';
+	const MIN_WC  = '11.2';
 
 	/**
 	 * Whether the running versions meet the minimums. No translation calls, so it is safe while plugins load.
@@ -50,16 +51,52 @@ final class Requirements {
 	}
 
 	/**
-	 * Show the unmet requirements on the Plugins screen only.
+	 * The WooCommerce requirement as messages; empty when met.
+	 *
+	 * @param string|null $wc_version Running WooCommerce version (pre-release suffixes allowed); null when WooCommerce is missing or inactive.
+	 * @return string[]
+	 */
+	public static function unmet_woocommerce( $wc_version ) {
+		if ( null === $wc_version || '' === $wc_version ) {
+			return array( __( 'Performant Quick Order for WooCommerce needs WooCommerce to be installed and active.', 'performant-quick-order' ) );
+		}
+		if ( version_compare( self::release( $wc_version ), self::MIN_WC, '<' ) ) {
+			/* translators: 1: required WooCommerce version, 2: running WooCommerce version. */
+			return array( sprintf( __( 'Performant Quick Order for WooCommerce needs WooCommerce %1$s or newer; this site runs %2$s.', 'performant-quick-order' ), self::MIN_WC, $wc_version ) );
+		}
+		return array();
+	}
+
+	/**
+	 * Show the unmet PHP and WordPress requirements on the Plugins screen only.
 	 *
 	 * @return void
 	 */
 	public static function render_notice() {
+		self::print_notices( self::unmet( PHP_VERSION, get_bloginfo( 'version' ) ) );
+	}
+
+	/**
+	 * Show the unmet WooCommerce requirement on the Plugins screen only.
+	 *
+	 * @return void
+	 */
+	public static function render_woocommerce_notice() {
+		self::print_notices( self::unmet_woocommerce( defined( 'WC_VERSION' ) ? WC_VERSION : null ) );
+	}
+
+	/**
+	 * Print messages as error notices, on the Plugins screen only.
+	 *
+	 * @param string[] $messages Messages.
+	 * @return void
+	 */
+	private static function print_notices( array $messages ) {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( ! $screen || 'plugins' !== $screen->id ) {
 			return;
 		}
-		foreach ( self::unmet( PHP_VERSION, get_bloginfo( 'version' ) ) as $message ) {
+		foreach ( $messages as $message ) {
 			printf( '<div class="notice notice-error" data-perfqo-notice><p>%s</p></div>', esc_html( $message ) );
 		}
 	}

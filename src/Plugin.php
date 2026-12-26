@@ -28,6 +28,12 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// WooCommerce loads after us, so it is known only now. Without it: a notice and nothing else (SPEC §14).
+		if ( Requirements::unmet_woocommerce( defined( 'WC_VERSION' ) ? WC_VERSION : null ) ) {
+			add_action( 'admin_notices', array( Requirements::class, 'render_woocommerce_notice' ) );
+			return;
+		}
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
