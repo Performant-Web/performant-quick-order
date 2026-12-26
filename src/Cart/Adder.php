@@ -28,6 +28,8 @@ class Adder {
 		$variation    = (array) ( $resolved['variation'] ?? array() );
 
 		// WC_Cart::add_to_cart() does not run this filter; WooCommerce's own form handler does, before calling it.
+		// So the Adder runs it too, or Quantity Rules and stock-style validators are skipped (SPEC §6 Must never 6).
+		// AdderTest proves it runs once per line (#22); if a release ever runs it inside add_to_cart, that test fails.
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
 		$passed = apply_filters( 'woocommerce_add_to_cart_validation', true, $product_id, $qty, $variation_id, $variation );
 		$key    = $passed ? WC()->cart->add_to_cart( $product_id, $qty, $variation_id, $variation ) : false;
