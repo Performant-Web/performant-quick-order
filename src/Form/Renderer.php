@@ -52,7 +52,7 @@ final class Renderer {
 	 * @return string
 	 */
 	public static function shortcode(): string {
-		return self::render();
+		return self::render( Handler::result() );
 	}
 
 	/**
@@ -107,11 +107,16 @@ final class Renderer {
 		if ( ! empty( $result['notice'] ) ) {
 			$html .= '<p class="perfqo-notice" role="alert">' . esc_html( $result['notice'] ) . '</p>';
 		}
+		$items = '';
 		if ( array() !== $result['failed'] ) {
-			$items = '';
 			foreach ( $result['failed'] as $i => $line ) {
+				if ( '' === $line['text'] ) {
+					continue; // A row kept as typed, with no message of its own (an expired form).
+				}
 				$items .= sprintf( '<li><a href="#%s">%s</a></li>', esc_attr( $prefix . '-sku-' . ( $i + 1 ) ), esc_html( $line['text'] ) );
 			}
+		}
+		if ( '' !== $items ) {
 			$html .= '<ul class="perfqo-errors" role="alert">' . $items . '</ul>';
 		}
 		return $html;
@@ -154,8 +159,9 @@ final class Renderer {
 		$sku_id   = $prefix . '-sku-' . $n;
 		$qty_id   = $prefix . '-qty-' . $n;
 		$error_id = $prefix . '-error-' . $n;
-		$describe = null === $line ? '' : sprintf( ' aria-invalid="true" aria-describedby="%s"', esc_attr( $error_id ) );
-		$message  = null === $line ? '' : sprintf( '<p id="%s" class="perfqo-error">%s</p>', esc_attr( $error_id ), esc_html( $line['text'] ) );
+		$invalid  = null !== $line && '' !== $line['text'];
+		$describe = ! $invalid ? '' : sprintf( ' aria-invalid="true" aria-describedby="%s"', esc_attr( $error_id ) );
+		$message  = ! $invalid ? '' : sprintf( '<p id="%s" class="perfqo-error">%s</p>', esc_attr( $error_id ), esc_html( $line['text'] ) );
 
 		return sprintf(
 			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off"%4$s>%5$s</td>'

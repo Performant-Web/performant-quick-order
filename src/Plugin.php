@@ -32,6 +32,7 @@ final class Plugin {
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
 		Form\Renderer::register();
+		Form\Handler::register();
 
 		/**
 		 * Fires once the plugin has booted.

@@ -159,6 +159,7 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 - [ ] Given any refused line, then its message names the line number and the SKU, is shown next to the line when the form re-opens with only the failed lines, and is announced to a screen reader.
 - [ ] Given every line is added, then the form is empty again.
 - [ ] Given a line is refused, then the buyer's typed values on that line are kept.
+- [ ] Given the form's nonce has expired, then nothing is added, the rows come back as typed and the form says "This form has expired. Press Add all to cart again."
 
 **F7 Classic and block cart.**
 - [ ] Given the Cart block and the classic cart shortcode, then after F2 both show the added lines, and the mini-cart count refreshes.

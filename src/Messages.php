@@ -24,7 +24,9 @@ final class Messages {
 	 * @return string
 	 */
 	public static function text( string $code, int $line = 0, string $sku = '', string $wc_text = '' ): string {
-		if ( 'too_many' === $code ) {
+		if ( 'expired' === $code ) {
+			$text = __( 'This form has expired. Press Add all to cart again.', 'performant-quick-order' );
+		} elseif ( 'too_many' === $code ) {
 			/* translators: %d: the most lines one submit can hold. */
 			$text = sprintf( __( 'Up to %d lines at a time', 'performant-quick-order' ), Parser::max_lines() );
 		} else {
