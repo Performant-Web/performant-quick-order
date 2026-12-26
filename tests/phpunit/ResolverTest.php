@@ -129,16 +129,14 @@ class ResolverTest extends WP_UnitTestCase {
 	}
 
 	public function test_variation_of_draft_parent_is_not_found() {
-		$parent    = $this->variable( 'VAR-D' );
-		$variation = wc_get_product( $parent->get_children()[0] );
+		$parent = $this->variable( 'VAR-D' );
 		$parent->set_status( 'draft' );
 		$parent->save();
 		$this->assertSame( array( 'error' => 'not_found' ), $this->resolve( 'VAR-D' ) );
 	}
 
 	public function test_variation_of_unpurchasable_parent() {
-		$parent    = $this->variable( 'VAR-NP' );
-		$variation = wc_get_product( $parent->get_children()[0] );
+		$parent = $this->variable( 'VAR-NP' );
 		add_filter( 'woocommerce_is_purchasable', '__return_false' );
 		$result = $this->resolve( 'VAR-NP' );
 		remove_filter( 'woocommerce_is_purchasable', '__return_false' );
@@ -172,12 +170,11 @@ class ResolverTest extends WP_UnitTestCase {
 
 	public function test_shared_sku_is_ambiguous() {
 		global $wpdb;
-		$first  = $this->simple( 'DUP-1' );
+		$this->simple( 'DUP-1' );
 		$second = $this->simple( 'DUP-2' );
 		// Imports can write the lookup table directly; so does this test.
 		$wpdb->update( $wpdb->wc_product_meta_lookup, array( 'sku' => 'DUP-1' ), array( 'product_id' => $second->get_id() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$this->assertSame( array( 'error' => 'ambiguous' ), $this->resolve( 'DUP-1' ) );
-		$this->assertNotSame( $first->get_id(), $second->get_id() );
 	}
 
 	public function test_filter_id_wins_over_lookup() {
@@ -191,30 +188,20 @@ class ResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * SPEC §10. A cold cache costs: the lookup, the post, its meta and the type and
-	 * visibility terms; a variation loads its parent too. Options reloaded after the flush are WooCommerce's own and not counted.
+	 * The lookup itself is one query (SPEC §10; the whole-line budget is in LineBudgetTest, issue #19).
 	 */
-	public function test_query_budget() {
+	public function test_lookup_is_one_query() {
 		$this->simple( 'BUD-1' );
-		$this->variable( 'BUD-V' );
-
-		$budgets = array(
-			'BUD-1' => 6,
-			'BUD-V' => 12,
-		);
-		foreach ( $budgets as $sku => $budget ) {
-			$count   = 0;
-			$counter = static function ( $query ) use ( &$count ) {
-				if ( false === strpos( $query, '_options' ) ) {
-					++$count;
-				}
-				return $query;
-			};
-			wp_cache_flush();
-			add_filter( 'query', $counter );
-			$this->resolve( $sku );
-			remove_filter( 'query', $counter );
-			$this->assertLessThanOrEqual( $budget, $count, $sku );
-		}
+		$count   = 0;
+		$counter = static function ( $query ) use ( &$count ) {
+			if ( false !== strpos( $query, 'wc_product_meta_lookup' ) ) {
+				++$count;
+			}
+			return $query;
+		};
+		add_filter( 'query', $counter );
+		$this->resolve( 'BUD-1' );
+		remove_filter( 'query', $counter );
+		$this->assertSame( 1, $count );
 	}
 }
