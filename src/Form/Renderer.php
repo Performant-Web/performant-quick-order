@@ -1,0 +1,192 @@
+<?php
+/**
+ * The quick order form's markup.
+ *
+ * @package Performant\QuickOrder
+ */
+
+namespace Performant\QuickOrder\Form;
+
+use Performant\QuickOrder\Access;
+
+/**
+ * The [perfqo_form] shortcode: rows, paste box, button, and the result of the last submit
+ * (SPEC F1, F6). Works without JavaScript; styled by the theme's own classes (P3).
+ *
+ * @phpstan-type FailedLine array{line: int, sku: string, raw_qty: string, text: string}
+ * @phpstan-type Result array{added: int, failed: list<FailedLine>, notice: ?string}
+ */
+final class Renderer {
+
+	public const SHORTCODE = 'perfqo_form';
+
+	/**
+	 * Empty rows the form shows, and the least it tops failed lines up to.
+	 */
+	private const ROWS = 5;
+
+	/**
+	 * Forms rendered in this request, so each form's ids are unique on the page.
+	 *
+	 * @var int
+	 */
+	private static int $count = 0;
+
+	/**
+	 * Add the shortcode on init. Nothing else runs on pages without the form (Must never 7).
+	 */
+	public static function register(): void {
+		add_action( 'init', array( self::class, 'add_shortcode' ) );
+	}
+
+	/**
+	 * Register the shortcode.
+	 */
+	public static function add_shortcode(): void {
+		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
+	}
+
+	/**
+	 * The shortcode callback. Attributes are unused in v0.1.
+	 *
+	 * @return string
+	 */
+	public static function shortcode(): string {
+		return self::render();
+	}
+
+	/**
+	 * The form, or the login message when the visitor may not use it.
+	 *
+	 * @param array|null $result The Handler's result, or null before a submit.
+	 * @phpstan-param Result|null $result
+	 * @return string
+	 */
+	public static function render( ?array $result = null ): string {
+		if ( ! Access::can_use() ) {
+			return sprintf(
+				'<p class="perfqo-login"><a href="%s">%s</a></p>',
+				esc_url( Access::login_url() ),
+				esc_html__( 'Log in to order', 'performant-quick-order' )
+			);
+		}
+
+		$prefix = 'perfqo-' . ( ++self::$count );
+		$failed = null === $result ? array() : $result['failed'];
+
+		return '<div class="perfqo">'
+			. ( null === $result ? '' : self::result( $result, $prefix ) )
+			. '<form method="post" class="perfqo-form">'
+			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
+			. self::rows( $failed, $prefix )
+			. self::paste_box( $prefix )
+			. sprintf(
+				'<p class="perfqo-actions"><button type="submit" name="perfqo_add" value="1" class="button wp-element-button">%s</button></p>',
+				esc_html__( 'Add all to cart', 'performant-quick-order' )
+			)
+			. '</form></div>';
+	}
+
+	/**
+	 * The summary, the whole-form notice and the list of failed lines (F6 box 1).
+	 *
+	 * @param array  $result The Handler's result.
+	 * @param string $prefix Id prefix for this form.
+	 * @phpstan-param Result $result
+	 * @return string
+	 */
+	private static function result( array $result, string $prefix ): string {
+		$added = (int) $result['added'];
+		/* translators: %d: number of lines added to the cart. */
+		$summary = esc_html( sprintf( _n( '%d line added', '%d lines added', $added, 'performant-quick-order' ), $added ) );
+		if ( $added > 0 && function_exists( 'wc_get_cart_url' ) ) {
+			$summary .= sprintf( ' <a href="%s">%s</a>', esc_url( wc_get_cart_url() ), esc_html__( 'View cart', 'performant-quick-order' ) );
+		}
+		$html = '<div class="perfqo-summary" role="status">' . $summary . '</div>';
+
+		if ( ! empty( $result['notice'] ) ) {
+			$html .= '<p class="perfqo-notice" role="alert">' . esc_html( $result['notice'] ) . '</p>';
+		}
+		if ( array() !== $result['failed'] ) {
+			$items = '';
+			foreach ( $result['failed'] as $i => $line ) {
+				$items .= sprintf( '<li><a href="#%s">%s</a></li>', esc_attr( $prefix . '-sku-' . ( $i + 1 ) ), esc_html( $line['text'] ) );
+			}
+			$html .= '<ul class="perfqo-errors" role="alert">' . $items . '</ul>';
+		}
+		return $html;
+	}
+
+	/**
+	 * The table of rows: the failed lines with the buyer's values, topped up with empty rows (F6 box 3).
+	 *
+	 * @param array  $failed Failed lines.
+	 * @param string $prefix Id prefix for this form.
+	 * @phpstan-param list<FailedLine> $failed
+	 * @return string
+	 */
+	private static function rows( array $failed, string $prefix ): string {
+		$rows  = '';
+		$total = max( self::ROWS, count( $failed ) );
+		for ( $i = 0; $i < $total; $i++ ) {
+			$rows .= self::row( $i + 1, $failed[ $i ] ?? null, $prefix );
+		}
+
+		return sprintf(
+			'<table class="shop_table perfqo-rows"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
+			esc_html__( 'SKU', 'performant-quick-order' ),
+			esc_html__( 'Quantity', 'performant-quick-order' ),
+			$rows
+		);
+	}
+
+	/**
+	 * One row: a SKU field and a quantity field, each labelled for screen readers, and the
+	 * line's message beside it when it failed.
+	 *
+	 * @param int        $n      1-based row number.
+	 * @param array|null $line   The failed line shown in this row, or null for an empty row.
+	 * @param string     $prefix Id prefix for this form.
+	 * @phpstan-param FailedLine|null $line
+	 * @return string
+	 */
+	private static function row( int $n, ?array $line, string $prefix ): string {
+		$sku_id   = $prefix . '-sku-' . $n;
+		$qty_id   = $prefix . '-qty-' . $n;
+		$error_id = $prefix . '-error-' . $n;
+		$describe = null === $line ? '' : sprintf( ' aria-invalid="true" aria-describedby="%s"', esc_attr( $error_id ) );
+		$message  = null === $line ? '' : sprintf( '<p id="%s" class="perfqo-error">%s</p>', esc_attr( $error_id ), esc_html( $line['text'] ) );
+
+		return sprintf(
+			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off"%4$s>%5$s</td>'
+			. '<td><label class="screen-reader-text" for="%6$s">%7$s</label><input type="number" id="%6$s" name="perfqo_qty[]" value="%8$s" min="1" step="1" inputmode="numeric"%4$s></td></tr>',
+			esc_attr( $sku_id ),
+			/* translators: %d: row number. */
+			esc_html( sprintf( __( 'SKU, line %d', 'performant-quick-order' ), $n ) ),
+			esc_attr( null === $line ? '' : $line['sku'] ),
+			$describe,
+			$message,
+			esc_attr( $qty_id ),
+			/* translators: %d: row number. */
+			esc_html( sprintf( __( 'Quantity, line %d', 'performant-quick-order' ), $n ) ),
+			esc_attr( null === $line ? '1' : $line['raw_qty'] )
+		);
+	}
+
+	/**
+	 * The paste box, always empty (F4).
+	 *
+	 * @param string $prefix Id prefix for this form.
+	 * @return string
+	 */
+	private static function paste_box( string $prefix ): string {
+		$id = $prefix . '-paste';
+		return sprintf(
+			'<p class="perfqo-paste"><label for="%1$s">%2$s</label><textarea id="%1$s" name="perfqo_paste" rows="5" aria-describedby="%3$s"></textarea><span id="%3$s" class="perfqo-hint">%4$s</span></p>',
+			esc_attr( $id ),
+			esc_html__( 'Or paste a list', 'performant-quick-order' ),
+			esc_attr( $id . '-hint' ),
+			esc_html__( 'One line each: SKU, quantity', 'performant-quick-order' )
+		);
+	}
+}
