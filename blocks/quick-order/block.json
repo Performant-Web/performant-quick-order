@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "performant/quick-order",
+	"title": "Quick Order Form",
+	"category": "woocommerce",
+	"description": "A form of rows for SKUs and quantities, added to the cart together.",
+	"textdomain": "performant-quick-order",
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./index.js"
+}

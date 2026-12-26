@@ -35,6 +35,7 @@ final class Plugin {
 		Form\Handler::register();
 		Form\Cacheless::register();
 		Rest\SkuSearch::register();
+		Blocks\Register::register();
 
 		/**
 		 * Fires once the plugin has booted.
