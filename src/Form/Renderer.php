@@ -75,12 +75,13 @@ final class Renderer {
 			);
 		}
 
+		Suggest::enqueue();
 		$prefix = 'perfqo-' . ( ++self::$count );
 		$failed = null === $result ? array() : $result['failed'];
 
 		return '<div class="perfqo">'
 			. ( null === $result ? '' : self::result( $result, $prefix ) )
-			. '<form method="post" class="perfqo-form">'
+			. '<form method="post" class="perfqo-form"' . Suggest::form_attributes() . '>'
 			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
 			. self::rows( $failed, $prefix )
 			. self::paste_box( $prefix )
@@ -168,7 +169,7 @@ final class Renderer {
 		$message  = ! $invalid ? '' : sprintf( '<p id="%s" class="perfqo-error">%s</p>', esc_attr( $error_id ), esc_html( $line['text'] ) );
 
 		return sprintf(
-			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off"%4$s>%5$s</td>'
+			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off" list="%9$s"%4$s>%5$s<datalist id="%9$s"></datalist></td>'
 			. '<td><label class="screen-reader-text" for="%6$s">%7$s</label><input type="number" id="%6$s" name="perfqo_qty[]" value="%8$s" min="1" step="1" inputmode="numeric"%4$s></td></tr>',
 			esc_attr( $sku_id ),
 			/* translators: %d: row number. */
@@ -179,7 +180,8 @@ final class Renderer {
 			esc_attr( $qty_id ),
 			/* translators: %d: row number. */
 			esc_html( sprintf( __( 'Quantity, line %d', 'performant-quick-order' ), $n ) ),
-			esc_attr( null === $line ? '1' : $line['raw_qty'] )
+			esc_attr( null === $line ? '1' : $line['raw_qty'] ),
+			esc_attr( $prefix . '-list-' . $n )
 		);
 	}
 

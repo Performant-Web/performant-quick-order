@@ -1,0 +1,43 @@
+<?php
+/**
+ * Form\Suggest: the script loads with the form only (SPEC F3).
+ *
+ * @package Performant\QuickOrder
+ */
+
+namespace Performant\QuickOrder\Tests;
+
+use Performant\QuickOrder\Form\Renderer;
+use Performant\QuickOrder\Form\Suggest;
+use WP_UnitTestCase;
+
+/**
+ * Covers Suggest::enqueue() through Renderer::render().
+ */
+class SuggestTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		wp_dequeue_script( Suggest::HANDLE );
+		wp_set_current_user( 0 );
+		delete_option( 'perfqo_logged_in_only' );
+	}
+
+	public function test_form_enqueues_script_and_prints_data(): void {
+		$html = Renderer::render();
+		$this->assertTrue( wp_script_is( Suggest::HANDLE, 'enqueued' ) );
+		$this->assertStringContainsString( 'data-perfqo-rest="', $html );
+		$this->assertStringContainsString( 'data-perfqo-nonce="', $html );
+		$this->assertStringContainsString( '<datalist', $html );
+	}
+
+	public function test_login_message_does_not_enqueue(): void {
+		update_option( 'perfqo_logged_in_only', 'yes', false );
+		Renderer::render();
+		$this->assertFalse( wp_script_is( Suggest::HANDLE, 'enqueued' ) );
+	}
+
+	public function test_script_is_under_4kb(): void {
+		$this->assertLessThan( 4096, filesize( PERFQO_DIR . '/assets/js/suggest.js' ) );
+	}
+}

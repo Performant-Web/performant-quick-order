@@ -190,6 +190,7 @@ class RendererTest extends WP_UnitTestCase {
 		wp_cache_delete( 'notoptions', 'options' );
 		wp_cache_delete( 'alloptions', 'options' );
 		wp_load_alloptions();
+		get_option( 'permalink_structure' ); // Autoloaded on a real site; the REST URL reads it.
 
 		$before = $wpdb->num_queries;
 		do_shortcode( '[perfqo_form]' );
