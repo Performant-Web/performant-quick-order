@@ -19,3 +19,4 @@ Performant Quick Order for WooCommerce is in development and not yet released.
 * In development.
 * The [perfqo_form] shortcode: five SKU and quantity rows, a paste box and an "Add all to cart" button, with each refused line shown again with its message; a "Log in to order" link instead when the form is limited to logged-in customers.
 * Add all to cart: each line goes through WooCommerce's own add to cart in order; the page shows how many lines were added and keeps each refused line with its reason. Up to 100 lines at a time; an expired form adds nothing and keeps its rows.
+* Pages that show the form send no-cache headers and DONOTCACHEPAGE, so page caches do not share one visitor's form nonce with others.
