@@ -28,7 +28,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Read the headers mark() asks for, through the nocache_headers filter core applies.
+	 * Read the headers core's nocache set asks for.
 	 *
 	 * @return array<string, string>
 	 */
@@ -44,7 +44,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * A singular page whose content has the shortcode gets DONOTCACHEPAGE.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -60,7 +60,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * A singular page whose content has the quick-order block gets DONOTCACHEPAGE.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -75,7 +75,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * A page with neither the shortcode nor the block does not get DONOTCACHEPAGE.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -90,7 +90,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * A product page, which has no form, does not get DONOTCACHEPAGE.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -110,7 +110,28 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * The shop page, set as WooCommerce's shop page and with no form, does not get DONOTCACHEPAGE.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_shop_page_without_form_is_not_marked() {
+		$shop_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_content' => 'Our products',
+			)
+		);
+		update_option( 'woocommerce_shop_page_id', $shop_id );
+		$this->go_to( get_permalink( $shop_id ) );
+
+		$this->run_template_redirect();
+
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
+	}
+
+	/**
+	 * The shop archive, reached through template_redirect, does not get DONOTCACHEPAGE.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -124,7 +145,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * Rendering the form outside a singular page still marks the request, because the login link varies by viewer.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -139,7 +160,7 @@ class CachelessTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A page with the form marks the request.
+	 * Calling mark() twice defines the constant once and does not fail.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -151,6 +172,34 @@ class CachelessTest extends WP_UnitTestCase {
 		$this->assertTrue( DONOTCACHEPAGE );
 	}
 
+	/**
+	 * Calling mark() runs core's nocache_headers() through the nocache_headers filter while headers are open.
+	 *
+	 * Runs in a separate process so no earlier output has already sent headers.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_mark_sends_the_nocache_headers_while_headers_are_open() {
+		$calls = 0;
+		add_filter(
+			'nocache_headers',
+			function ( $headers ) use ( &$calls ) {
+				++$calls;
+				return $headers;
+			}
+		);
+
+		$this->assertFalse( headers_sent(), 'This case needs headers still open.' );
+
+		Cacheless::mark();
+
+		$this->assertSame( 1, $calls );
+	}
+
+	/**
+	 * Core's no-cache set carries every directive SPEC F9 lists.
+	 */
 	public function test_nocache_headers_carry_the_directives_spec_f9_lists() {
 		$headers = $this->nocache_headers_sent();
 
@@ -160,6 +209,9 @@ class CachelessTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'private', $headers['Cache-Control'] );
 	}
 
+	/**
+	 * Two customers see different add-to-cart nonces, so a shared cached page cannot serve one to both.
+	 */
 	public function test_two_users_get_different_add_nonces() {
 		$first  = $this->nonce_for_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
 		$second = $this->nonce_for_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
