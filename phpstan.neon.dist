@@ -10,3 +10,11 @@ parameters:
 		- src
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
+	ignoreErrors:
+		# WooCommerce is not installed for static analysis; Resolver only runs with it.
+		-
+			identifier: class.notFound
+			path: src/Lines/Resolver.php
+		-
+			identifier: function.notFound
+			path: src/Lines/Resolver.php
