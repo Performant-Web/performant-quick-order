@@ -1,0 +1,174 @@
+<?php
+/**
+ * Form\Renderer: the [perfqo_form] markup and line results (SPEC F1, F6, §10).
+ *
+ * @package Performant\QuickOrder
+ */
+
+namespace Performant\QuickOrder\Tests;
+
+use Performant\QuickOrder\Form\Renderer;
+use WP_UnitTestCase;
+
+/**
+ * Covers Renderer::render() and the shortcode.
+ */
+class RendererTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		delete_option( 'perfqo_logged_in_only' );
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * The HTML as a DOM for XPath queries.
+	 *
+	 * @param string $html Markup.
+	 * @return \DOMXPath
+	 */
+	private function xpath( string $html ): \DOMXPath {
+		$dom = new \DOMDocument();
+		libxml_use_internal_errors( true );
+		$dom->loadHTML( '<?xml encoding="utf-8"?><html><body>' . $html . '</body></html>' );
+		libxml_clear_errors();
+		return new \DOMXPath( $dom );
+	}
+
+	/**
+	 * Assert every input/textarea has a <label for> pointing at it.
+	 *
+	 * @param \DOMXPath $xp DOM.
+	 */
+	private function assert_all_labelled( \DOMXPath $xp ): void {
+		foreach ( $xp->query( '//form//input[@type!="hidden"] | //form//textarea' ) as $field ) {
+			$id = $field->getAttribute( 'id' );
+			$this->assertNotSame( '', $id );
+			$this->assertSame( 1, $xp->query( '//label[@for="' . $id . '"]' )->length, "Field $id has a label" );
+		}
+	}
+
+	public function test_shortcode_renders_five_rows_paste_box_button_and_nonce() {
+		$xp = $this->xpath( do_shortcode( '[perfqo_form]' ) );
+
+		$this->assertSame( 1, $xp->query( '//form[@method="post"][contains(@class,"perfqo-form")]' )->length );
+		$this->assertSame( 5, $xp->query( '//input[@type="text"][@name="perfqo_sku[]"]' )->length );
+		$qty = $xp->query( '//input[@type="number"][@name="perfqo_qty[]"][@min="1"][@step="1"]' );
+		$this->assertSame( 5, $qty->length );
+		foreach ( $qty as $field ) {
+			$this->assertSame( '1', $field->getAttribute( 'value' ) );
+		}
+		$this->assertSame( 1, $xp->query( '//textarea[@name="perfqo_paste"]' )->length );
+		$this->assertStringContainsString( 'One line each: SKU, quantity', $xp->document->saveHTML() );
+		$button = $xp->query( '//button[@type="submit"][@name="perfqo_add"][@value="1"]' );
+		$this->assertSame( 1, $button->length );
+		$this->assertSame( 'Add all to cart', trim( $button->item( 0 )->textContent ) );
+		$this->assertSame( 1, $xp->query( '//input[@type="hidden"][@name="perfqo_nonce"]' )->length );
+		$this->assert_all_labelled( $xp );
+		$this->assertSame( 0, $xp->query( '//*[@role="alert"] | //*[contains(@class,"perfqo-summary")]' )->length );
+	}
+
+	public function test_result_with_failed_lines_reopens_them_with_messages() {
+		if ( ! function_exists( 'wc_get_cart_url' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		$html = Renderer::render(
+			array(
+				'added'  => 3,
+				'failed' => array(
+					array(
+						'line'    => 2,
+						'sku'     => 'NOPE-1',
+						'raw_qty' => '4',
+						'text'    => 'Line 2 (NOPE-1): SKU not found',
+					),
+					array(
+						'line'    => 4,
+						'sku'     => 'AB-<2>',
+						'raw_qty' => 'abc',
+						'text'    => 'Line 4 (AB-<2>): Quantity must be a whole number of 1 or more',
+					),
+				),
+				'notice' => null,
+			)
+		);
+		$xp   = $this->xpath( $html );
+
+		$summary = $xp->query( '//div[contains(@class,"perfqo-summary")][@role="status"]' );
+		$this->assertSame( 1, $summary->length );
+		$this->assertStringContainsString( '3 lines added', $summary->item( 0 )->textContent );
+		$this->assertSame( 1, $xp->query( '//div[contains(@class,"perfqo-summary")]//a[@href="' . wc_get_cart_url() . '"]' )->length );
+
+		$skus = $xp->query( '//input[@name="perfqo_sku[]"]' );
+		$qtys = $xp->query( '//input[@name="perfqo_qty[]"]' );
+		$this->assertSame( 5, $skus->length );
+		$this->assertSame( 'NOPE-1', $skus->item( 0 )->getAttribute( 'value' ) );
+		$this->assertSame( '4', $qtys->item( 0 )->getAttribute( 'value' ) );
+		$this->assertSame( 'AB-<2>', $skus->item( 1 )->getAttribute( 'value' ) );
+		$this->assertSame( 'abc', $qtys->item( 1 )->getAttribute( 'value' ) );
+		$this->assertSame( '', $skus->item( 2 )->getAttribute( 'value' ) );
+		$this->assertSame( '1', $qtys->item( 2 )->getAttribute( 'value' ) );
+		$this->assertStringNotContainsString( 'AB-<2>', $html, 'Output is escaped' );
+
+		foreach ( array( 0, 1 ) as $i ) {
+			$described = $skus->item( $i )->getAttribute( 'aria-describedby' );
+			$this->assertNotSame( '', $described );
+			$this->assertStringContainsString( 'Line ' . ( 2 * $i + 2 ), $xp->query( '//*[@id="' . $described . '"]' )->item( 0 )->textContent );
+		}
+
+		$alert = $xp->query( '//*[@role="alert"]//li' );
+		$this->assertSame( 2, $alert->length );
+		$this->assertSame( 'Line 2 (NOPE-1): SKU not found', $alert->item( 0 )->textContent );
+		$this->assertSame( '', $xp->query( '//textarea[@name="perfqo_paste"]' )->item( 0 )->textContent );
+		$this->assert_all_labelled( $xp );
+	}
+
+	public function test_all_added_empties_the_form() {
+		$xp = $this->xpath(
+			Renderer::render(
+				array(
+					'added'  => 1,
+					'failed' => array(),
+					'notice' => null,
+				)
+			)
+		);
+
+		$this->assertStringContainsString( '1 line added', $xp->query( '//div[contains(@class,"perfqo-summary")]' )->item( 0 )->textContent );
+		$this->assertSame( 0, $xp->query( '//*[@role="alert"]' )->length );
+		$skus = $xp->query( '//input[@name="perfqo_sku[]"]' );
+		$this->assertSame( 5, $skus->length );
+		foreach ( $skus as $field ) {
+			$this->assertSame( '', $field->getAttribute( 'value' ) );
+		}
+	}
+
+	public function test_notice_is_an_alert_and_no_cart_link_when_nothing_added() {
+		$xp = $this->xpath(
+			Renderer::render(
+				array(
+					'added'  => 0,
+					'failed' => array(),
+					'notice' => 'Up to 100 lines at a time',
+				)
+			)
+		);
+
+		$alert = $xp->query( '//*[@role="alert"]' );
+		$this->assertSame( 1, $alert->length );
+		$this->assertSame( 'Up to 100 lines at a time', trim( $alert->item( 0 )->textContent ) );
+		$this->assertSame( 0, $xp->query( '//div[contains(@class,"perfqo-summary")]//a' )->length );
+	}
+
+	public function test_shortcode_costs_at_most_one_query_with_cold_option() {
+		global $wpdb;
+		wp_cache_delete( 'perfqo_logged_in_only', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_load_alloptions();
+
+		$before = $wpdb->num_queries;
+		do_shortcode( '[perfqo_form]' );
+		$this->assertLessThanOrEqual( 1, $wpdb->num_queries - $before );
+	}
+}
