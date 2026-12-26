@@ -1,0 +1,69 @@
+<?php
+/**
+ * The text a buyer reads for a line error code.
+ *
+ * @package Performant\QuickOrder
+ */
+
+namespace Performant\QuickOrder;
+
+use Performant\QuickOrder\Lines\Parser;
+
+/**
+ * Error code → translated text (SPEC F6). Not escaped here: the Renderer escapes on output.
+ */
+final class Messages {
+
+	/**
+	 * The message for a code, prefixed with the line and SKU when it belongs to a line.
+	 *
+	 * @param string $code    Error code, e.g. not_found.
+	 * @param int    $line    1-based line number; 0 for a message about the whole request.
+	 * @param string $sku     The line's SKU.
+	 * @param string $wc_text WooCommerce's refusal text, for the refused code.
+	 * @return string
+	 */
+	public static function text( string $code, int $line = 0, string $sku = '', string $wc_text = '' ): string {
+		if ( 'too_many' === $code ) {
+			/* translators: %d: the most lines one submit can hold. */
+			$text = sprintf( __( 'Up to %d lines at a time', 'performant-quick-order' ), Parser::max_lines() );
+		} else {
+			$text = self::reason( $code, $wc_text );
+			if ( $line > 0 ) {
+				/* translators: 1: line number, 2: the line's SKU, 3: the reason the line was refused. */
+				$text = sprintf( __( 'Line %1$d (%2$s): %3$s', 'performant-quick-order' ), $line, $sku, $text );
+			}
+		}
+
+		return (string) apply_filters( 'perfqo_message', $text, $code, $line );
+	}
+
+	/**
+	 * The reason for a line code. An unknown code or empty WooCommerce text still gives a
+	 * visible reason, so a line never shows an empty result (Must never 1).
+	 *
+	 * @param string $code    Error code.
+	 * @param string $wc_text WooCommerce's refusal text.
+	 * @return string
+	 */
+	private static function reason( string $code, string $wc_text ): string {
+		switch ( $code ) {
+			case 'not_found':
+				return __( 'SKU not found', 'performant-quick-order' );
+			case 'bad_quantity':
+				return __( 'Quantity must be a whole number of 1 or more', 'performant-quick-order' );
+			case 'variable_parent':
+				return __( 'This is a product with choices. Enter the SKU of the size or colour you want.', 'performant-quick-order' );
+			case 'not_orderable':
+				return __( 'This product cannot be ordered here', 'performant-quick-order' );
+			case 'needs_choice':
+				return __( 'This item still needs a choice of size or colour. Enter the SKU of the exact one you want.', 'performant-quick-order' );
+			case 'not_purchasable':
+				return __( "This product can't be bought right now.", 'performant-quick-order' );
+			case 'ambiguous':
+				return __( "More than one product has this SKU, so it can't be added. Please tell the shop.", 'performant-quick-order' );
+		}
+
+		return '' !== trim( $wc_text ) ? $wc_text : __( 'This line could not be added.', 'performant-quick-order' );
+	}
+}
