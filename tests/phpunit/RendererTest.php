@@ -160,6 +160,30 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $xp->query( '//div[contains(@class,"perfqo-summary")]//a' )->length );
 	}
 
+	public function test_expired_form_keeps_rows_without_line_messages() {
+		$xp = $this->xpath(
+			Renderer::render(
+				array(
+					'added'  => 0,
+					'failed' => array(
+						array(
+							'line'    => 1,
+							'sku'     => 'KEEP-1',
+							'raw_qty' => '2',
+							'text'    => '',
+						),
+					),
+					'notice' => 'This form has expired. Press Add all to cart again.',
+				)
+			)
+		);
+
+		$this->assertSame( 1, $xp->query( '//*[@role="alert"]' )->length );
+		$this->assertSame( 'KEEP-1', $xp->query( '//input[@name="perfqo_sku[]"]' )->item( 0 )->getAttribute( 'value' ) );
+		$this->assertSame( '2', $xp->query( '//input[@name="perfqo_qty[]"]' )->item( 0 )->getAttribute( 'value' ) );
+		$this->assertSame( 0, $xp->query( '//*[@aria-invalid]' )->length );
+	}
+
 	public function test_shortcode_costs_at_most_one_query_with_cold_option() {
 		global $wpdb;
 		wp_cache_delete( 'perfqo_logged_in_only', 'options' );
