@@ -46,6 +46,7 @@ final class Plugin {
 		// The setting lives on WooCommerce's settings screen, so the front end never loads it (SPEC §10).
 		if ( is_admin() ) {
 			Settings::register();
+			Diagnostics::register();
 		}
 
 		/**

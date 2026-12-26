@@ -28,3 +28,4 @@ Yes. The form is a full-page submit, so the page is drawn again from the cart: t
 * Pages that show the form send no-cache headers and DONOTCACHEPAGE, so page caches do not share one visitor's form nonce with others.
 * A "Quick Order Form" block (performant/quick-order) in the block editor, printing the same form as the shortcode.
 * WooCommerce → Settings → Products → "Only logged-in customers" (off by default): guests see a log-in link instead of the form. Stored without autoload.
+* Site Health → Info: a "Performant Quick Order" section, copied by "Copy site info to clipboard", with the plugin and WooCommerce versions, the logged-in setting, the lines per submit and the kind of cart page. It holds no SKU, product name, user or email.
