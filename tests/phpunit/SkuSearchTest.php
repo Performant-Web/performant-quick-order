@@ -92,6 +92,19 @@ class SkuSearchTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The minimum counts characters, not bytes: one 2-byte character is still short.
+	 */
+	public function test_minimum_counts_characters_not_bytes(): void {
+		global $wpdb;
+		$this->simple( 'AB-1' );
+		\Performant\QuickOrder\Access::can_use(); // Primes the setting's option cache.
+		$nonce  = wp_create_nonce( 'wp_rest' );
+		$before = $wpdb->num_queries;
+		$this->assertSame( array(), $this->search( "\u{00e9}", $nonce )->get_data() );
+		$this->assertSame( 0, $wpdb->num_queries - $before );
+	}
+
+	/**
 	 * Only orderable, visible products.
 	 */
 	public function test_leaves_out_unorderable(): void {
