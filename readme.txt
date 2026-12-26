@@ -13,6 +13,12 @@ Type or paste SKUs and quantities, and add every line to the WooCommerce cart at
 
 Performant Quick Order for WooCommerce is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= Does the mini-cart update after Add all to cart? =
+
+Yes. The form is a full-page submit, so the page is drawn again from the cart: the Mini-Cart block shows the new count, and the classic cart and the Cart block list the added lines. WooCommerce's cart fragments script also refreshes on the page it loads. Other cart-fragments plugins are not tested.
+
 == Changelog ==
 
 = 0.1.0 =
