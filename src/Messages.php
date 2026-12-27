@@ -29,6 +29,8 @@ final class Messages {
 		} elseif ( 'too_many' === $code ) {
 			/* translators: %d: the most lines one submit can hold. */
 			$text = sprintf( __( 'Up to %d lines at a time', 'performant-quick-order' ), Parser::max_lines() );
+		} elseif ( str_starts_with( $code, 'csv_' ) ) {
+			$text = self::file_text( $code );
 		} else {
 			$text = self::reason( $code, $wc_text );
 			if ( $line > 0 ) {
@@ -38,6 +40,24 @@ final class Messages {
 		}
 
 		return (string) apply_filters( 'perfqo_message', $text, $code, $line );
+	}
+
+	/**
+	 * The whole-form text for an uploaded file's error (SPEC F11 box 5).
+	 *
+	 * @param string $code csv_not_csv, csv_too_large, csv_empty or anything else (unreadable).
+	 * @return string
+	 */
+	private static function file_text( string $code ): string {
+		switch ( $code ) {
+			case 'csv_not_csv':
+				return __( 'That file is not a CSV', 'performant-quick-order' );
+			case 'csv_too_large':
+				return __( 'That file is too large', 'performant-quick-order' );
+			case 'csv_empty':
+				return __( 'The file has no lines', 'performant-quick-order' );
+		}
+		return __( 'The file could not be read', 'performant-quick-order' );
 	}
 
 	/**

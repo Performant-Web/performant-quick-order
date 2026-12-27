@@ -46,6 +46,27 @@ class MessagesTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_file_codes_have_no_line_prefix() {
+		$this->assertSame( 'That file is not a CSV', Messages::text( 'csv_not_csv' ) );
+		$this->assertSame( 'That file is too large', Messages::text( 'csv_too_large' ) );
+		$this->assertSame( 'The file has no lines', Messages::text( 'csv_empty' ) );
+		$this->assertSame( 'The file could not be read', Messages::text( 'csv_unreadable', 3, 'X' ) );
+
+		$seen = array();
+		add_filter(
+			'perfqo_message',
+			static function ( $text, $code, $line ) use ( &$seen ) {
+				$seen = array( $code, $line );
+				return $text;
+			},
+			10,
+			3
+		);
+		Messages::text( 'csv_empty' );
+		remove_all_filters( 'perfqo_message' );
+		$this->assertSame( array( 'csv_empty', 0 ), $seen );
+	}
+
 	public function test_too_many_names_the_limit_without_prefix() {
 		$this->assertSame( 'Up to 100 lines at a time', Messages::text( 'too_many' ) );
 

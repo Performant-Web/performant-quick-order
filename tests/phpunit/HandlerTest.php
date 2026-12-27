@@ -9,6 +9,7 @@ namespace Performant\QuickOrder\Tests;
 
 use Performant\QuickOrder\Access;
 use Performant\QuickOrder\Form\Handler;
+use Performant\QuickOrder\Lines\CsvReader;
 use WP_UnitTestCase;
 
 /**
@@ -238,6 +239,148 @@ class HandlerTest extends WP_UnitTestCase {
 
 		$this->assertSame( 0, $result['added'] );
 		$this->assertSame( array(), $result['failed'] );
+		$this->assertTrue( WC()->cart->is_empty() );
+	}
+
+	/**
+	 * A reader that trusts written temp files and records its calls.
+	 *
+	 * @return CsvReader
+	 */
+	private function spy_reader(): CsvReader {
+		return new class() extends CsvReader {
+			/**
+			 * Times read() was called.
+			 *
+			 * @var int
+			 */
+			public int $calls = 0;
+
+			public function read( array $file ): array {
+				++$this->calls;
+				return parent::read( $file );
+			}
+
+			protected function is_upload( string $path ): bool {
+				return file_exists( $path );
+			}
+		};
+	}
+
+	/**
+	 * A $_FILES entry for a temp file with this content.
+	 *
+	 * @param string $content File bytes.
+	 * @param string $name    Client name.
+	 * @param int    $error   Upload error.
+	 * @return array
+	 */
+	private function upload( string $content, string $name = 'o.csv', int $error = UPLOAD_ERR_OK ): array {
+		$path = get_temp_dir() . 'perfqo-h-' . wp_generate_password( 8, false ) . '.csv';
+		file_put_contents( $path, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		return array(
+			'name'     => $name,
+			'tmp_name' => $path,
+			'size'     => strlen( $content ),
+			'error'    => $error,
+		);
+	}
+
+	public function test_file_lines_follow_rows_and_a_bad_quantity_fails_alone() {
+		$a = $this->simple( 'HF-1' );
+		$b = $this->simple( 'HF-2' );
+		$c = $this->simple( 'HF-3' );
+
+		$result = Handler::handle( $this->post( array( 'HF-1' ), array( '1' ) ), $this->upload( "HF-2,3\nHF-3,abc" ), $this->spy_reader() );
+
+		$this->assertSame( 2, $result['added'] );
+		$this->assertSame( 3, $this->in_cart( $b->get_id() ) );
+		$this->assertSame( 0, $this->in_cart( $c->get_id() ) );
+		$this->assertSame( 'Line 3 (HF-3): Quantity must be a whole number of 1 or more', $result['failed'][0]['text'] );
+		$this->assertSame( 'abc', $result['failed'][0]['raw_qty'] );
+		$this->assertSame( 1, $this->in_cart( $a->get_id() ) );
+	}
+
+	public function test_three_lines_in_order_rows_then_file() {
+		$this->simple( 'HG-1' );
+		$this->simple( 'HG-2' );
+		$this->simple( 'HG-3' );
+
+		$result = Handler::handle( $this->post( array( 'HG-1' ), array( '1' ) ), $this->upload( "HG-2,3\nHG-3" ), $this->spy_reader() );
+
+		$this->assertSame( 3, $result['added'] );
+		$skus = array();
+		foreach ( WC()->cart->get_cart() as $item ) {
+			$skus[] = $item['data']->get_sku();
+		}
+		$this->assertSame( array( 'HG-1', 'HG-2', 'HG-3' ), $skus );
+	}
+
+	public function test_no_file_behaves_as_before() {
+		$this->simple( 'HH-1' );
+		$no_file = array(
+			'name'     => '',
+			'tmp_name' => '',
+			'size'     => 0,
+			'error'    => UPLOAD_ERR_NO_FILE,
+		);
+		foreach ( array( array(), $no_file ) as $file ) {
+			WC()->cart->empty_cart();
+			$result = Handler::handle( $this->post( array( 'HH-1' ), array( '1' ) ), $file, $this->spy_reader() );
+			$this->assertSame( 1, $result['added'] );
+			$this->assertNull( $result['notice'] );
+		}
+	}
+
+	/**
+	 * A file error adds nothing and keeps the rows.
+	 *
+	 * @dataProvider file_errors
+	 *
+	 * @param array  $file Entry.
+	 * @param string $text Expected notice.
+	 */
+	public function test_a_file_error_adds_nothing_and_keeps_the_rows( array $file, string $text ) {
+		$this->simple( 'HI-1' );
+		$this->simple( 'HI-2' );
+
+		$result = Handler::handle( $this->post( array( 'HI-1', 'HI-2' ), array( '1', '2' ) ), $file, $this->spy_reader() );
+
+		$this->assertSame( 0, $result['added'] );
+		$this->assertTrue( WC()->cart->is_empty() );
+		$this->assertSame( $text, $result['notice'] );
+		$this->assertCount( 2, $result['failed'] );
+		$this->assertSame( 'HI-2', $result['failed'][1]['sku'] );
+		$this->assertSame( '2', $result['failed'][1]['raw_qty'] );
+		$this->assertSame( '', $result['failed'][1]['text'] );
+	}
+
+	public function file_errors(): array {
+		return array(
+			'xlsx'    => array( $this->upload( "HI-1,1\n", 'o.xlsx' ), 'That file is not a CSV' ),
+			'200 KB'  => array( $this->upload( str_repeat( 'a', 200 * 1024 ) ), 'That file is too large' ),
+			'header'  => array( $this->upload( "sku,quantity\n" ), 'The file has no lines' ),
+			'partial' => array( $this->upload( 'x', 'o.csv', UPLOAD_ERR_PARTIAL ), 'The file could not be read' ),
+		);
+	}
+
+	public function test_the_file_is_not_opened_without_a_nonce_or_access() {
+		$this->simple( 'HJ-1' );
+		$file = $this->upload( 'HJ-1,1' );
+
+		$reader = $this->spy_reader();
+		$post   = array_merge( $this->post( array( 'HJ-1' ), array( '1' ) ), array( 'perfqo_nonce' => 'bad' ) );
+		$result = Handler::handle( $post, $file, $reader );
+		$this->assertSame( 0, $reader->calls );
+		$this->assertSame( 0, $result['added'] );
+		$this->assertTrue( WC()->cart->is_empty() );
+
+		wp_set_current_user( 0 );
+		update_option( \Performant\QuickOrder\Access::OPTION, 'yes' );
+		$reader = $this->spy_reader();
+		$this->assertNull( Handler::handle( $this->post( array( 'HJ-1' ), array( '1' ) ), $file, $reader ) );
+		delete_option( \Performant\QuickOrder\Access::OPTION );
+		$this->assertSame( 0, $reader->calls );
 		$this->assertTrue( WC()->cart->is_empty() );
 	}
 }

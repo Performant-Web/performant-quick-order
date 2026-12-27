@@ -78,4 +78,48 @@ class LimitsTest extends WP_UnitTestCase {
 		$this->assertNull( $result['notice'] );
 		$this->assertSame( 100, WC()->cart->get_cart_contents_count() );
 	}
+
+	/**
+	 * Rows, paste and file lines count together: 40 + 40 + 21 is refused, 40 + 40 + 20 is added.
+	 */
+	public function test_rows_paste_and_file_share_one_limit() {
+		$reader = new class() extends \Performant\QuickOrder\Lines\CsvReader {
+			protected function is_upload( string $path ): bool {
+				return file_exists( $path );
+			}
+		};
+		foreach ( array(
+			21 => 0,
+			20 => 100,
+		) as $file_lines => $expected ) {
+			WC()->cart->empty_cart();
+			$content = implode( "\n", array_fill( 0, $file_lines, 'LIM-1,1' ) );
+			$path    = get_temp_dir() . 'perfqo-l-' . $file_lines . '.csv';
+			file_put_contents( $path, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$post = array_merge(
+				$this->post( 40 ),
+				array(
+					'perfqo_sku' => array_fill( 0, 40, 'LIM-1' ),
+					'perfqo_qty' => array_fill( 0, 40, '1' ),
+				)
+			);
+			$file = array(
+				'name'     => 'o.csv',
+				'tmp_name' => $path,
+				'size'     => strlen( $content ),
+				'error'    => UPLOAD_ERR_OK,
+			);
+
+			$result = Handler::handle( $post, $file, $reader );
+			unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+
+			$this->assertSame( $expected, $result['added'] );
+			if ( 0 === $expected ) {
+				$this->assertSame( 'Up to 100 lines at a time', $result['notice'] );
+				$this->assertTrue( WC()->cart->is_empty() );
+			} else {
+				$this->assertSame( 100, WC()->cart->get_cart_contents_count() );
+			}
+		}
+	}
 }
