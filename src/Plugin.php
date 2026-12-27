@@ -39,6 +39,7 @@ final class Plugin {
 
 		Form\Renderer::register();
 		Form\Handler::register();
+		Orders\Reorder::register();
 		Form\Cacheless::register();
 		Rest\SkuSearch::register();
 		Blocks\Register::register();

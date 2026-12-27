@@ -21,3 +21,9 @@ parameters:
 		-
 			identifier: function.notFound
 			path: src/Cart/Adder.php
+		# Same for the order lines Reorder reads.
+		-
+			identifiers:
+				- class.notFound
+				- function.notFound
+			path: src/Orders/Reorder.php
