@@ -43,6 +43,7 @@ final class Plugin {
 		Orders\Button::register();
 		Form\Cacheless::register();
 		Rest\SkuSearch::register();
+		Rest\Variations::register();
 		Blocks\Register::register();
 
 		// The setting lives on WooCommerce's settings screen, so the front end never loads it (SPEC §10).
