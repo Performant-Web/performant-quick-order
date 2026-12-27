@@ -17,6 +17,7 @@ class NoGlobalAssetsTest extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		wp_dequeue_script( 'perfqo-suggest' );
+		wp_dequeue_script( 'perfqo-variation-picker' );
 	}
 
 	private function assert_no_perfqo_assets(): void {
