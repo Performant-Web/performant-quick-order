@@ -50,6 +50,7 @@
 						const o = document.createElement( 'option' );
 						o.value = item.sku;
 						o.label = item.name || '';
+						o.dataset.perfqoType = item.type || '';
 						list.appendChild( o );
 					} );
 				} )

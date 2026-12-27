@@ -81,11 +81,14 @@ final class SkuSearch {
 		}
 
 		global $wpdb;
-		// One read: SKU equals or prefixes q (WooCommerce's lookup table), published, simple or variation,
+		// One read: SKU equals or prefixes q (WooCommerce's lookup table), published, simple, variable parent or variation,
 		// and not Hidden (both exclusion terms) on the product or the variation's parent.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT l.sku, p.post_title AS name, p.post_type AS type
+				"SELECT l.sku, p.post_title AS name, p.post_type AS type, ( SELECT t.slug FROM {$wpdb->term_relationships} tr
+					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_type'
+					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+					WHERE tr.object_id = p.ID LIMIT 1 ) AS product_type
 				FROM {$wpdb->wc_product_meta_lookup} l
 				INNER JOIN {$wpdb->posts} p ON p.ID = l.product_id
 				INNER JOIN {$wpdb->posts} pp ON pp.ID = IF( p.post_type = 'product_variation', p.post_parent, p.ID )
@@ -94,7 +97,7 @@ final class SkuSearch {
 				AND ( p.post_type = 'product_variation' OR ( p.post_type = 'product' AND EXISTS (
 					SELECT 1 FROM {$wpdb->term_relationships} tr
 					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_type'
-					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id AND t.slug = 'simple'
+					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id AND t.slug IN ( 'simple', 'variable' )
 					WHERE tr.object_id = p.ID ) ) )
 				AND ( SELECT COUNT(*) FROM {$wpdb->term_relationships} vr
 					INNER JOIN {$wpdb->term_taxonomy} vt ON vt.term_taxonomy_id = vr.term_taxonomy_id AND vt.taxonomy = 'product_visibility'
@@ -113,9 +116,22 @@ final class SkuSearch {
 			$out[] = array(
 				'sku'  => (string) $row['sku'],
 				'name' => (string) $row['name'],
-				'type' => 'product_variation' === $row['type'] ? 'variation' : 'simple',
+				'type' => self::type_of( $row ),
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * The picker's type: a variation, a variable parent (picked, not added) or a simple product.
+	 *
+	 * @param array<string,mixed> $row A row from the query: post_type and product_type.
+	 * @return string variation|variable|simple
+	 */
+	private static function type_of( array $row ): string {
+		if ( 'product_variation' === $row['type'] ) {
+			return 'variation';
+		}
+		return 'variable' === $row['product_type'] ? 'variable' : 'simple';
 	}
 }

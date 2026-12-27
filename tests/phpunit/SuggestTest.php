@@ -40,4 +40,11 @@ class SuggestTest extends WP_UnitTestCase {
 	public function test_script_is_under_4kb(): void {
 		$this->assertLessThan( 4096, filesize( PERFQO_DIR . '/assets/js/suggest.js' ) );
 	}
+
+	/**
+	 * Each suggestion keeps its type on the option, so the picker can tell a parent was picked (SPEC F13).
+	 */
+	public function test_script_carries_type_onto_option(): void {
+		$this->assertStringContainsString( 'perfqoType', (string) file_get_contents( PERFQO_DIR . '/assets/js/suggest.js' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+	}
 }
