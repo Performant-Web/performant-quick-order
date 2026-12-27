@@ -19,7 +19,31 @@ Performant Quick Order for WooCommerce is in development and not yet released.
 
 Yes. The form is a full-page submit, so the page is drawn again from the cart: the Mini-Cart block shows the new count, and the classic cart and the Cart block list the added lines. WooCommerce's cart fragments script also refreshes on the page it loads. Other cart-fragments plugins are not tested.
 
+= Why does my CSV say "The file could not be read"? =
+
+A failed upload gives this message. File uploads may also be off on the host: when PHP's `file_uploads` setting is off, PHP does not receive the file, so the form may behave as if no file was chosen. This was not checked on a live site with the setting off. Ask your host to turn file uploads on.
+
+Other messages about the file:
+
+* "That file is not a CSV": only files ending in `.csv` are read.
+* "That file is too large": the file is over 100 KB. The limit can be raised with the `perfqo_csv_max_bytes` filter, up to 1 MB. The host's `upload_max_filesize` setting also applies.
+* "The file has no lines": the CSV has no rows to add.
+
+= Does the CSV upload work with page caching? =
+
+The form page sends no-cache headers and DONOTCACHEPAGE, so page caches that respect them should not store it. The CSV upload itself was not tested behind a page cache plugin; no cache plugin was active on the test site.
+
+= Where does "Order again" appear? =
+
+On My Account → Orders, as an "Order again" link on each completed or processing order, and on that order's page in My Account, as an "Order again" button. It does not appear on the thank-you page, in admin screens or in emails. The My Account page is the classic shortcode page; a block-based My Account page was not tested. If an order cannot be ordered again, the message is "You cannot order this again".
+
 == Changelog ==
+
+= 0.2.0 =
+* In development.
+* CSV upload: a file of up to 100 KB, ending in `.csv`, is read in memory and never saved. Its rows count with the rows and the paste box toward the 100-line limit.
+* "Order again" in My Account: on your own completed or processing orders, each line goes through WooCommerce's add to cart. Nothing is stored.
+* Variation list: suggestions for a variable product's SKU, and a "Choices:" hint under a refused variable product, without JavaScript.
 
 = 0.1.0 =
 * In development.
