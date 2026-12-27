@@ -13,7 +13,7 @@ use Performant\QuickOrder\Access;
  * The [perfqo_form] shortcode: rows, paste box, button, and the result of the last submit
  * (SPEC F1, F6). Works without JavaScript; styled by the theme's own classes (P3).
  *
- * @phpstan-type FailedLine array{line: int, sku: string, raw_qty: string, text: string}
+ * @phpstan-type FailedLine array{line: int, sku: string, raw_qty: string, text: string, hint: string}
  * @phpstan-type Result array{added: int, failed: list<FailedLine>, notice: ?string}
  */
 final class Renderer {
@@ -171,8 +171,14 @@ final class Renderer {
 		$qty_id   = $prefix . '-qty-' . $n;
 		$error_id = $prefix . '-error-' . $n;
 		$invalid  = null !== $line && '' !== $line['text'];
-		$describe = ! $invalid ? '' : sprintf( ' aria-invalid="true" aria-describedby="%s"', esc_attr( $error_id ) );
+		$hint_id  = $prefix . '-hint-' . $n;
+		$hint     = $invalid ? $line['hint'] : '';
+		$ids      = $error_id . ( '' === $hint ? '' : ' ' . $hint_id );
+		$describe = ! $invalid ? '' : sprintf( ' aria-invalid="true" aria-describedby="%s"', esc_attr( $ids ) );
 		$message  = ! $invalid ? '' : sprintf( '<p id="%s" class="perfqo-error">%s</p>', esc_attr( $error_id ), esc_html( $line['text'] ) );
+		if ( '' !== $hint ) {
+			$message .= sprintf( '<p id="%s" class="perfqo-variation-hint">%s</p>', esc_attr( $hint_id ), esc_html( $hint ) );
+		}
 
 		return sprintf(
 			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off" list="%9$s"%4$s>%5$s<datalist id="%9$s"></datalist></td>'

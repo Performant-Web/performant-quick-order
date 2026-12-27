@@ -229,6 +229,73 @@ class HandlerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A saved variable product with variations.
+	 *
+	 * @param string $sku    Parent SKU.
+	 * @param array  $skus   Variation SKUs ('' for none), in menu order.
+	 * @return \WC_Product_Variable
+	 */
+	private function variable( string $sku, array $skus ): \WC_Product_Variable {
+		$attribute = new \WC_Product_Attribute();
+		$attribute->set_name( 'size' );
+		$attribute->set_options( array_map( static fn( $i ) => 'v' . $i, array_keys( $skus ) ) );
+		$attribute->set_visible( true );
+		$attribute->set_variation( true );
+		$parent = new \WC_Product_Variable();
+		$parent->set_sku( $sku );
+		$parent->set_attributes( array( $attribute ) );
+		$parent->save();
+		foreach ( $skus as $i => $variation_sku ) {
+			$variation = new \WC_Product_Variation();
+			$variation->set_parent_id( $parent->get_id() );
+			$variation->set_attributes( array( 'size' => 'v' . $i ) );
+			$variation->set_regular_price( 10 );
+			$variation->set_menu_order( $i );
+			if ( '' !== $variation_sku ) {
+				$variation->set_sku( $variation_sku );
+			}
+			$variation->save();
+		}
+		\WC_Product_Variable::sync( $parent->get_id() );
+		return $parent;
+	}
+
+	public function test_variable_parent_lists_its_first_ten_variations() {
+		$skus = array();
+		for ( $i = 0; $i < 12; $i++ ) {
+			$skus[] = 'HV-' . $i;
+		}
+		$this->variable( 'HVP-1', $skus );
+
+		$result = Handler::handle( $this->post( array( 'HVP-1' ), array( '1' ) ) );
+
+		$this->assertSame( 0, $result['added'] );
+		$this->assertStringContainsString( 'product with choices', $result['failed'][0]['text'] );
+		$expected = array();
+		for ( $i = 0; $i < 10; $i++ ) {
+			$expected[] = "HV-$i (v$i)";
+		}
+		$this->assertSame( 'Choices: ' . implode( ', ', $expected ), $result['failed'][0]['hint'] );
+	}
+
+	public function test_variable_parent_without_orderable_variations_has_no_hint() {
+		$this->variable( 'HVP-2', array( '', '' ) );
+
+		$result = Handler::handle( $this->post( array( 'HVP-2' ), array( '1' ) ) );
+
+		$this->assertSame( '', $result['failed'][0]['hint'] );
+	}
+
+	public function test_other_failed_lines_have_an_empty_hint() {
+		$this->simple( 'HS-1', array( 'stock_status' => 'outofstock' ) );
+
+		$result = Handler::handle( $this->post( array( 'HS-1', 'NOPE' ), array( '1', '1' ) ) );
+
+		$this->assertSame( '', $result['failed'][0]['hint'] );
+		$this->assertSame( '', $result['failed'][1]['hint'] );
+	}
+
+	/**
 	 * Arrays of rows that are not strings are treated as empty.
 	 */
 	public function test_non_array_rows_are_empty() {

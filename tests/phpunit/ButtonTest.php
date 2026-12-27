@@ -274,6 +274,7 @@ class ButtonTest extends WP_UnitTestCase {
 						'sku'     => 'GONE',
 						'raw_qty' => '1',
 						'text'    => 'Line 2 (GONE): <no longer available>',
+						'hint'    => '',
 					),
 				),
 				'notice' => null,

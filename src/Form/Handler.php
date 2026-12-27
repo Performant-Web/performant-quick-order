@@ -13,6 +13,7 @@ use Performant\QuickOrder\Lines\CsvReader;
 use Performant\QuickOrder\Lines\Parser;
 use Performant\QuickOrder\Lines\Resolver;
 use Performant\QuickOrder\Messages;
+use Performant\QuickOrder\Rest\Variations;
 
 /**
  * Checks access and the nonce, then runs each line through Parser, Resolver and Adder in order
@@ -24,6 +25,11 @@ use Performant\QuickOrder\Messages;
  * @phpstan-type Line array{line: int, sku: string, qty: int, raw_qty: string, error: ?string}
  */
 final class Handler {
+
+	/**
+	 * Most variations listed under a refused variable parent.
+	 */
+	private const HINT_MAX = 10;
 
 	/**
 	 * This request's result, or null when nothing was submitted.
@@ -146,11 +152,12 @@ final class Handler {
 		$failed   = array();
 
 		foreach ( $lines as $line ) {
-			$text = self::add_line( $line, $resolver, $adder );
+			$hint = '';
+			$text = self::add_line( $line, $resolver, $adder, $hint );
 			if ( null === $text ) {
 				++$added;
 			} else {
-				$failed[] = self::failed( $line, $text );
+				$failed[] = self::failed( $line, $text, $hint );
 			}
 		}
 
@@ -163,16 +170,20 @@ final class Handler {
 	 * @param array    $line     Parsed line.
 	 * @param Resolver $resolver Resolver.
 	 * @param Adder    $adder    Adder.
+	 * @param string   $hint     Set to the variation hint when the line is a variable parent with choices.
 	 * @phpstan-param Line $line
 	 * @return string|null
 	 */
-	private static function add_line( array $line, Resolver $resolver, Adder $adder ): ?string {
+	private static function add_line( array $line, Resolver $resolver, Adder $adder, string &$hint ): ?string {
 		if ( null !== $line['error'] ) {
 			return Messages::text( $line['error'], $line['line'], $line['sku'] );
 		}
 
 		$resolved = $resolver->resolve( $line['sku'] );
 		if ( isset( $resolved['error'] ) ) {
+			if ( 'variable_parent' === $resolved['error'] && isset( $resolved['product_id'] ) ) {
+				$hint = self::variation_hint( $resolved['product_id'], $line );
+			}
 			return Messages::text( $resolved['error'], $line['line'], $line['sku'] );
 		}
 
@@ -181,20 +192,41 @@ final class Handler {
 	}
 
 	/**
+	 * The choices under a refused variable parent (F13 box 6); '' when it has none to list.
+	 *
+	 * @param int   $parent_id The parent's product id.
+	 * @param array $line      Parsed line.
+	 * @phpstan-param Line $line
+	 * @return string
+	 */
+	private static function variation_hint( int $parent_id, array $line ): string {
+		$entries = array();
+		foreach ( Variations::of_parent( $parent_id, self::HINT_MAX )['variations'] as $variation ) {
+			$entries[] = '' === $variation['attributes'] ? $variation['sku'] : $variation['sku'] . ' (' . $variation['attributes'] . ')';
+		}
+		if ( array() === $entries ) {
+			return '';
+		}
+		return Messages::text( 'variation_hint', $line['line'], $line['sku'], implode( ', ', $entries ) );
+	}
+
+	/**
 	 * A failed line in the Renderer's shape.
 	 *
 	 * @param array  $line Parsed line.
 	 * @param string $text Its message.
+	 * @param string $hint The choices under it, or ''.
 	 * @phpstan-param Line $line
 	 * @return array
 	 * @phpstan-return FailedLine
 	 */
-	private static function failed( array $line, string $text ): array {
+	private static function failed( array $line, string $text, string $hint = '' ): array {
 		return array(
 			'line'    => $line['line'],
 			'sku'     => $line['sku'],
 			'raw_qty' => $line['raw_qty'],
 			'text'    => $text,
+			'hint'    => $hint,
 		);
 	}
 

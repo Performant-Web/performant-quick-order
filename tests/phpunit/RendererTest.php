@@ -98,6 +98,47 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'enctype', $html );
 	}
 
+	public function test_failed_line_with_a_hint_prints_it_under_its_error() {
+		if ( ! function_exists( 'wc_get_cart_url' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		$line = array(
+			'line'    => 1,
+			'sku'     => 'P-1',
+			'raw_qty' => '1',
+			'text'    => 'Line 1 (P-1): choices',
+			'hint'    => 'Choices: P-1-A (Blue)',
+		);
+		$html = Renderer::render(
+			array(
+				'added'  => 0,
+				'failed' => array( $line ),
+				'notice' => null,
+			)
+		);
+		$xp   = $this->xpath( $html );
+		$hint = $xp->query( '//p[contains(@class,"perfqo-variation-hint")]' );
+		$this->assertSame( 1, $hint->length );
+		$this->assertSame( 'Choices: P-1-A (Blue)', $hint->item( 0 )->textContent );
+		$this->assertStringContainsString( 'perfqo-error', $hint->item( 0 )->previousSibling->getAttribute( 'class' ) );
+		$ids = explode( ' ', $xp->query( '//input[@name="perfqo_sku[]"]' )->item( 0 )->getAttribute( 'aria-describedby' ) );
+		$this->assertCount( 2, $ids );
+		$this->assertSame( $hint->item( 0 )->getAttribute( 'id' ), $ids[1] );
+
+		$line['hint'] = '';
+		$plain        = $this->xpath(
+			Renderer::render(
+				array(
+					'added'  => 0,
+					'failed' => array( $line ),
+					'notice' => null,
+				)
+			)
+		);
+		$this->assertSame( 0, $plain->query( '//p[contains(@class,"perfqo-variation-hint")]' )->length );
+		$this->assertCount( 1, explode( ' ', $plain->query( '//input[@name="perfqo_sku[]"]' )->item( 0 )->getAttribute( 'aria-describedby' ) ) );
+	}
+
 	public function test_result_with_failed_lines_reopens_them_with_messages() {
 		if ( ! function_exists( 'wc_get_cart_url' ) ) {
 			$this->markTestSkipped( 'WooCommerce is not active.' );
@@ -111,12 +152,14 @@ class RendererTest extends WP_UnitTestCase {
 						'sku'     => 'NOPE-1',
 						'raw_qty' => '4',
 						'text'    => 'Line 2 (NOPE-1): SKU not found',
+						'hint'    => '',
 					),
 					array(
 						'line'    => 4,
 						'sku'     => 'AB-<2>',
 						'raw_qty' => 'abc',
 						'text'    => 'Line 4 (AB-<2>): Quantity must be a whole number of 1 or more',
+						'hint'    => '',
 					),
 				),
 				'notice' => null,
@@ -201,6 +244,7 @@ class RendererTest extends WP_UnitTestCase {
 							'sku'     => 'KEEP-1',
 							'raw_qty' => '2',
 							'text'    => '',
+							'hint'    => '',
 						),
 					),
 					'notice' => 'This form has expired. Press Add all to cart again.',

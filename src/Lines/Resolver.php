@@ -57,7 +57,10 @@ class Resolver {
 			);
 		}
 		if ( $product->is_type( 'variable' ) ) {
-			return array( 'error' => 'variable_parent' );
+			return array(
+				'error'      => 'variable_parent',
+				'product_id' => $product->get_id(),
+			);
 		}
 		if ( $product->is_type( 'variation' ) ) {
 			return $this->resolve_variation( $product );

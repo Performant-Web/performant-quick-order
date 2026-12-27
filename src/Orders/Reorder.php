@@ -134,6 +134,7 @@ final class Reorder {
 					'sku'     => $label,
 					'raw_qty' => (string) $qty,
 					'text'    => $text,
+					'hint'    => '',
 				);
 			}
 		}

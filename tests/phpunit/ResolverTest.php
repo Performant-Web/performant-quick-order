@@ -117,7 +117,13 @@ class ResolverTest extends WP_UnitTestCase {
 		$parent = $this->variable( '' );
 		$parent->set_sku( 'PARENT-1' );
 		$parent->save();
-		$this->assertSame( array( 'error' => 'variable_parent' ), $this->resolve( 'PARENT-1' ) );
+		$this->assertSame(
+			array(
+				'error'      => 'variable_parent',
+				'product_id' => $parent->get_id(),
+			),
+			$this->resolve( 'PARENT-1' )
+		);
 	}
 
 	public function test_any_attribute_needs_choice() {
