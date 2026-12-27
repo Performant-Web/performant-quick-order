@@ -92,6 +92,33 @@ class ReorderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A variable product with a taxonomy attribute (pa_size: small, medium) and one "small" variation.
+	 *
+	 * @return \WC_Product_Variation
+	 */
+	private function taxonomy_variation(): \WC_Product_Variation {
+		register_taxonomy( 'pa_size', 'product' );
+		$small     = wp_insert_term( 'small', 'pa_size' );
+		$medium    = wp_insert_term( 'medium', 'pa_size' );
+		$attribute = new \WC_Product_Attribute();
+		$attribute->set_name( 'pa_size' );
+		$attribute->set_options( array( (int) $small['term_id'], (int) $medium['term_id'] ) );
+		$attribute->set_visible( true );
+		$attribute->set_variation( true );
+		$parent = new \WC_Product_Variable();
+		$parent->set_attributes( array( $attribute ) );
+		$parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_attributes( array( 'pa_size' => 'small' ) );
+		$variation->set_regular_price( 10 );
+		$variation->set_sku( 'RO-PA' );
+		$variation->save();
+		\WC_Product_Variable::sync( $parent->get_id() );
+		return $variation;
+	}
+
+	/**
 	 * An order for the customer.
 	 *
 	 * @param array  $lines  Each array( product, qty ).
@@ -229,6 +256,61 @@ class ReorderTest extends WP_UnitTestCase {
 
 		$this->assertSame( 0, $result['added'] );
 		$this->assertStringContainsString( 'still needs a choice', $result['failed'][0]['text'] );
+	}
+
+	/**
+	 * A taxonomy attribute is recorded on the order item under its own key (pa_size, the term slug),
+	 * and the variation is added with that value.
+	 */
+	public function test_taxonomy_variation_value_is_recorded_and_added() {
+		$variation = $this->taxonomy_variation();
+		$order     = $this->order( array( array( $variation, 1, array( 'variation' => array( 'attribute_pa_size' => 'small' ) ) ) ) );
+		$item      = current( $order->get_items( 'line_item' ) );
+		$this->assertSame( 'small', $item->get_meta( 'pa_size', true ) );
+
+		$result = $this->reorder( $order );
+
+		$this->assertSame( 1, $result['added'] );
+		$this->assertSame( array(), $result['failed'] );
+		$cart = array_values( WC()->cart->get_cart() );
+		$this->assertSame( $variation->get_id(), (int) $cart[0]['variation_id'] );
+		$this->assertSame( array( 'attribute_pa_size' => 'small' ), $cart[0]['variation'] );
+	}
+
+	/**
+	 * When the variation's own value has changed since the order, the recorded value is not swapped for
+	 * the current one: WooCommerce refuses the mismatch on its line, so no wrong variation is added.
+	 */
+	public function test_changed_taxonomy_variation_is_refused_not_swapped() {
+		$variation = $this->taxonomy_variation();
+		$order     = $this->order( array( array( $variation, 1, array( 'variation' => array( 'attribute_pa_size' => 'small' ) ) ) ) );
+		$variation->set_attributes( array( 'pa_size' => 'medium' ) );
+		$variation->save();
+
+		$result = $this->reorder( $order );
+
+		$this->assertSame( 0, $result['added'] );
+		$this->assertCount( 1, $result['failed'] );
+		$this->assertSame( 1, $result['failed'][0]['line'] );
+		$this->assertCount( 0, WC()->cart->get_cart() );
+	}
+
+	/**
+	 * A custom attribute with "Any" on the variation is refused even though the order item recorded a value.
+	 */
+	public function test_custom_any_variation_with_a_recorded_value_is_refused() {
+		$variation = $this->variation();
+		$order     = $this->order( array( array( $variation, 1, array( 'variation' => array( 'attribute_size' => 'M' ) ) ) ) );
+		$item      = current( $order->get_items( 'line_item' ) );
+		$this->assertSame( 'M', $item->get_meta( 'size', true ) );
+		$variation->set_attributes( array( 'size' => '' ) );
+		$variation->save();
+
+		$result = $this->reorder( $order );
+
+		$this->assertSame( 0, $result['added'] );
+		$this->assertStringContainsString( 'still needs a choice', $result['failed'][0]['text'] );
+		$this->assertCount( 0, WC()->cart->get_cart() );
 	}
 
 	/**
