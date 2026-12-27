@@ -26,6 +26,8 @@ final class Messages {
 	public static function text( string $code, int $line = 0, string $sku = '', string $wc_text = '' ): string {
 		if ( 'expired' === $code ) {
 			$text = __( 'This form has expired. Press Add all to cart again.', 'performant-quick-order' );
+		} elseif ( 'cannot_reorder' === $code ) {
+			$text = __( 'You cannot order this again', 'performant-quick-order' );
 		} elseif ( 'too_many' === $code ) {
 			/* translators: %d: the most lines one submit can hold. */
 			$text = sprintf( __( 'Up to %d lines at a time', 'performant-quick-order' ), Parser::max_lines() );
@@ -82,6 +84,8 @@ final class Messages {
 				return __( 'This item still needs a choice of size or colour. Enter the SKU of the exact one you want.', 'performant-quick-order' );
 			case 'not_purchasable':
 				return __( "This product can't be bought right now.", 'performant-quick-order' );
+			case 'no_longer_available':
+				return __( 'This product is no longer available', 'performant-quick-order' );
 			case 'ambiguous':
 				return __( "More than one product has this SKU, so it can't be added. Please tell the shop.", 'performant-quick-order' );
 		}

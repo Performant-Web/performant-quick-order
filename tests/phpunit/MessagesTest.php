@@ -34,15 +34,16 @@ class MessagesTest extends WP_UnitTestCase {
 	 */
 	public function codes(): array {
 		return array(
-			'not_found'       => array( 'not_found', 'SKU not found' ),
-			'bad_quantity'    => array( 'bad_quantity', 'Quantity must be a whole number of 1 or more' ),
-			'variable_parent' => array( 'variable_parent', 'This is a product with choices. Enter the SKU of the size or colour you want.' ),
-			'not_orderable'   => array( 'not_orderable', 'This product cannot be ordered here' ),
-			'needs_choice'    => array( 'needs_choice', 'This item still needs a choice of size or colour. Enter the SKU of the exact one you want.' ),
-			'not_purchasable' => array( 'not_purchasable', "This product can't be bought right now." ),
-			'ambiguous'       => array( 'ambiguous', "More than one product has this SKU, so it can't be added. Please tell the shop." ),
-			'unknown code'    => array( 'no_such_code', 'This line could not be added.' ),
-			'refused, empty'  => array( 'refused', 'This line could not be added.' ),
+			'not_found'           => array( 'not_found', 'SKU not found' ),
+			'bad_quantity'        => array( 'bad_quantity', 'Quantity must be a whole number of 1 or more' ),
+			'variable_parent'     => array( 'variable_parent', 'This is a product with choices. Enter the SKU of the size or colour you want.' ),
+			'not_orderable'       => array( 'not_orderable', 'This product cannot be ordered here' ),
+			'needs_choice'        => array( 'needs_choice', 'This item still needs a choice of size or colour. Enter the SKU of the exact one you want.' ),
+			'not_purchasable'     => array( 'not_purchasable', "This product can't be bought right now." ),
+			'ambiguous'           => array( 'ambiguous', "More than one product has this SKU, so it can't be added. Please tell the shop." ),
+			'no_longer_available' => array( 'no_longer_available', 'This product is no longer available' ),
+			'unknown code'        => array( 'no_such_code', 'This line could not be added.' ),
+			'refused, empty'      => array( 'refused', 'This line could not be added.' ),
 		);
 	}
 
@@ -95,5 +96,12 @@ class MessagesTest extends WP_UnitTestCase {
 		$this->assertSame( 'filtered', Messages::text( 'not_found', 5, 'ZZ' ) );
 		$this->assertSame( array( 'Line 5 (ZZ): SKU not found', 'not_found', 5 ), $seen );
 		remove_all_filters( 'perfqo_message' );
+	}
+
+	/**
+	 * Reorder's whole-request refusal has no line prefix.
+	 */
+	public function test_cannot_reorder_has_no_prefix() {
+		$this->assertSame( 'You cannot order this again', Messages::text( 'cannot_reorder' ) );
 	}
 }

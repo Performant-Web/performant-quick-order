@@ -32,7 +32,20 @@ class Resolver {
 		}
 
 		$product = $id > 0 ? wc_get_product( $id ) : false;
-		if ( ! $product instanceof WC_Product || ! $this->is_visible( $product ) ) {
+		if ( ! $product instanceof WC_Product ) {
+			return array( 'error' => 'not_found' );
+		}
+		return $this->resolve_product( $product );
+	}
+
+	/**
+	 * Resolve a product already in hand (a past order's line may have no SKU).
+	 *
+	 * @param WC_Product $product The product or variation.
+	 * @return array{product_id?: int, variation_id?: int, variation?: array<string,string>, error?: string}
+	 */
+	public function resolve_product( WC_Product $product ): array {
+		if ( ! $this->is_visible( $product ) ) {
 			return array( 'error' => 'not_found' );
 		}
 
