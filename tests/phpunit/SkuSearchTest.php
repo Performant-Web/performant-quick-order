@@ -105,21 +105,46 @@ class SkuSearchTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Only orderable, visible products.
+	 * A published variable parent is suggested, typed "variable", with its variations (SPEC F13).
+	 */
+	public function test_variable_parent_is_suggested_as_variable(): void {
+		$parent = $this->variable( 'AB-1' );
+		$this->variation( $parent, 'AB-1-BL' );
+
+		$data = $this->search( 'AB-1' )->get_data();
+		$this->assertSame(
+			array(
+				array(
+					'sku'  => 'AB-1',
+					'name' => 'Item AB-1',
+					'type' => 'variable',
+				),
+				array(
+					'sku'  => 'AB-1-BL',
+					'name' => 'Item AB-1', // A variation takes its parent's title.
+					'type' => 'variation',
+				),
+			),
+			$data
+		);
+	}
+
+	/**
+	 * Only orderable, visible products; variable parents only when published and visible.
 	 */
 	public function test_leaves_out_unorderable(): void {
 		$this->simple( 'Q-DRAFT', array( 'status' => 'draft' ) );
 		$this->simple( 'Q-PRIV', array( 'status' => 'private' ) );
 		$this->simple( 'Q-HID', array( 'visibility' => 'hidden' ) );
 		$this->simple( 'Q-SEARCH', array( 'visibility' => 'search' ) );
-		$parent = new \WC_Product_Variable();
-		$parent->set_name( 'Parent' );
-		$parent->set_sku( 'Q-PARENT' );
-		$parent->save();
-		$variation = new \WC_Product_Variation();
-		$variation->set_parent_id( $parent->get_id() );
-		$variation->set_sku( 'Q-VAR' );
-		$variation->save();
+		$parent = $this->variable( 'Q-PARENT' );
+		$this->variation( $parent, 'Q-VAR' );
+		$this->variable( 'Q-VDRAFT', array( 'status' => 'draft' ) );
+		$this->variable( 'Q-VHID', array( 'visibility' => 'hidden' ) );
+		$hidden_parent = $this->variable( 'Q-VHIDPAR', array( 'visibility' => 'hidden' ) );
+		$this->variation( $hidden_parent, 'Q-VHIDPAR-A' );
+		$this->product( new \WC_Product_Grouped(), 'Q-GROUP' );
+		$this->product( new \WC_Product_External(), 'Q-EXT' );
 
 		$skus = array();
 		foreach ( $this->search( 'Q-' )->get_data() as $item ) {
@@ -127,12 +152,54 @@ class SkuSearchTest extends WP_UnitTestCase {
 		}
 		$this->assertSame(
 			array(
+				'Q-PARENT' => 'variable',
 				'Q-SEARCH' => 'simple',
 				'Q-VAR'    => 'variation',
 			),
 			$skus
 		);
 		$this->assertSame( 'Q-VAR', $this->search( 'Q-VAR' )->get_data()[0]['sku'] );
+	}
+
+	/**
+	 * Save a variable parent.
+	 *
+	 * @param string $sku  SKU.
+	 * @param array  $args Optional: status, visibility.
+	 * @return \WC_Product_Variable
+	 */
+	private function variable( string $sku, array $args = array() ): \WC_Product_Variable {
+		return $this->product( new \WC_Product_Variable(), $sku, $args );
+	}
+
+	/**
+	 * Save a variation under a parent.
+	 *
+	 * @param \WC_Product_Variable $owner Variable product the variation belongs to.
+	 * @param string               $sku   SKU.
+	 */
+	private function variation( \WC_Product_Variable $owner, string $sku ): void {
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $owner->get_id() );
+		$variation->set_sku( $sku );
+		$variation->save();
+	}
+
+	/**
+	 * Save any product with a name and SKU.
+	 *
+	 * @param \WC_Product $p    Product object.
+	 * @param string      $sku  SKU.
+	 * @param array       $args Optional: status, visibility.
+	 * @return \WC_Product
+	 */
+	private function product( \WC_Product $p, string $sku, array $args = array() ): \WC_Product {
+		$p->set_name( 'Item ' . $sku );
+		$p->set_sku( $sku );
+		$p->set_status( $args['status'] ?? 'publish' );
+		$p->set_catalog_visibility( $args['visibility'] ?? 'visible' );
+		$p->save();
+		return $p;
 	}
 
 	/**
