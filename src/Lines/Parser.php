@@ -19,13 +19,14 @@ final class Parser {
 	/**
 	 * Parse the posted rows and the paste box.
 	 *
-	 * @param array<int|string, mixed> $skus  Posted perfqo_sku[] values.
-	 * @param array<int|string, mixed> $qtys  Posted perfqo_qty[] values, same index as $skus.
-	 * @param string                   $paste The paste box.
+	 * @param array<int|string, mixed>          $skus       Posted perfqo_sku[] values.
+	 * @param array<int|string, mixed>          $qtys       Posted perfqo_qty[] values, same index as $skus.
+	 * @param string                            $paste      The paste box.
+	 * @param list<array{0: string, 1: string}> $file_pairs Pairs from Lines\CsvReader, numbered after the paste box.
 	 * @return array{lines: list<array{line: int, sku: string, qty: int, raw_qty: string, error: ?string}>, error: ?string}
 	 */
-	public static function parse( array $skus, array $qtys, string $paste ): array {
-		$pairs = array_merge( self::row_pairs( $skus, $qtys ), self::paste_pairs( $paste ) );
+	public static function parse( array $skus, array $qtys, string $paste, array $file_pairs = array() ): array {
+		$pairs = array_merge( self::row_pairs( $skus, $qtys ), self::paste_pairs( $paste ), self::file_pairs( $file_pairs ) );
 
 		// Must never 9: past the limit nothing is returned, so nothing can be added.
 		if ( count( $pairs ) > self::max_lines() ) {
@@ -71,6 +72,24 @@ final class Parser {
 				continue;
 			}
 			$pairs[] = array( $sku, self::clean( $qtys[ $index ] ?? '' ) );
+		}
+		return $pairs;
+	}
+
+	/**
+	 * CSV pairs, sanitised and trimmed like the rest; a pair with no SKU takes no number.
+	 *
+	 * @param list<array{0: string, 1: string}> $file_pairs Raw pairs from the CSV reader.
+	 * @return list<array{0: string, 1: string}>
+	 */
+	private static function file_pairs( array $file_pairs ): array {
+		$pairs = array();
+		foreach ( $file_pairs as $pair ) {
+			$sku = self::clean( $pair[0] );
+			if ( '' === $sku ) {
+				continue;
+			}
+			$pairs[] = array( $sku, self::clean( $pair[1] ) );
 		}
 		return $pairs;
 	}

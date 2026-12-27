@@ -164,6 +164,35 @@ class ParserTest extends WP_UnitTestCase {
 		$this->assertSame( 100, Parser::max_lines() );
 	}
 
+	public function test_file_pairs_follow_rows_and_paste() {
+		$result = Parser::parse(
+			array( 'A', 'B' ),
+			array( '1', '2' ),
+			'C, 3',
+			array( array( 'D', '4' ), array( 'E', '' ) )
+		);
+		$this->assertSame( array( 1, 2, 3, 4, 5 ), array_keys( $this->summary( $result ) ) );
+		$this->assertSame( array( 'A', 'B', 'C', 'D', 'E' ), array_column( $result['lines'], 'sku' ) );
+	}
+
+	public function test_file_pairs_count_toward_the_limit() {
+		$skus   = array_map( static fn( $i ) => "R-{$i}", range( 1, 50 ) );
+		$file   = array_map( static fn( $i ) => array( "F-{$i}", '1' ), range( 1, 21 ) );
+		$result = Parser::parse( $skus, array(), self::paste_lines( 30 ), $file );
+		$this->assertSame( 'too_many', $result['error'] );
+		$this->assertSame( array(), $result['lines'] );
+	}
+
+	public function test_bad_file_quantity_does_not_stop_the_next_line() {
+		$result = Parser::parse( array(), array(), '', array( array( 'A', '2.5' ), array( 'B', '2' ) ) );
+		$this->assertSame( 'bad_quantity', $result['lines'][0]['error'] );
+		$this->assertNull( $result['lines'][1]['error'] );
+	}
+
+	private static function paste_lines( int $count ): string {
+		return implode( "\n", array_map( static fn( $i ) => "P-{$i}", range( 1, $count ) ) );
+	}
+
 	/**
 	 * A paste of $count valid lines.
 	 *
