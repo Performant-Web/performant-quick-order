@@ -115,3 +115,15 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfqo-security-probe.php'
 	);
 }
+
+/**
+ * Test-only page cache (tests/e2e/fixtures/page-cache.php, SPEC F9, #68): `on` copies it into the tests
+ * site's mu-plugins, `off` removes it and every page it stored.
+ */
+export function pageCache( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-quick-order/tests/e2e/fixtures/page-cache.php wp-content/mu-plugins/perfqo-page-cache.php'
+			: 'rm -f wp-content/mu-plugins/perfqo-page-cache.php && rm -rf wp-content/perfqo-page-cache'
+	);
+}
