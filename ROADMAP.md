@@ -4,4 +4,11 @@
 
 **Build order:** Milestone 1: `Lines\Parser`, `Lines\Resolver`, `Cart\Adder` with PHPUnit (F2, F4, F5). Milestone 2: `Form\Renderer`, `Form\Handler`, `Form\Cacheless` (F1, F6, F9). Milestone 3: `Rest\SkuSearch` (F3), `Blocks\Register`. Milestone 4: `Settings`, `Diagnostics`, `Lifecycle` (F10, §14).
 
-**Next:** feedback from the first users, then the **later** rows of the parity table, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
+**Then: v0.2** (the **v0.2** lines in SPEC §4 and §7: F11 CSV upload, F12 Order again, F13 Variation list). v0.2 issues do not wait for a v0.1 release; they wait only for the component they build on.
+
+**v0.2 build order:**
+1. `Lines\CsvReader` with PHPUnit, then the file field in `Form\Renderer` and `Form\Handler` (F11). Builds on Milestones 1 and 2.
+2. `Orders\Reorder` with PHPUnit, then `Orders\Button` (F12). Builds on `Cart\Adder` and `Lines\Resolver`; first confirm SPEC §15 questions 5 and 6.
+3. `Rest\Variations`, then `Form\VariationPicker` and the `variation_hint` message (F13). Builds on `Rest\SkuSearch` (Milestone 3); first confirm §15 question 8.
+
+**Next:** feedback from the first users, then title search and saved lists (both need a decision on stored data first), then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).

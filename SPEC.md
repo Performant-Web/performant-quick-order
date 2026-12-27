@@ -66,6 +66,9 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Shortcode | v0.1, and a block | F1 |
 | Search by product title | later: a title search over a large catalog needs a fast index; SKU lookup is the indexed path | §7 |
 | CSV upload, attribute search, reorder from a past order, saved lists | later or not in v0.1 | §7 |
+| CSV upload | **v0.2**: a file of "SKU, quantity" lines, read in memory and never saved | F11 |
+| Reorder from a past order | **v0.2**: "Order again" on the customer's own orders in My Account | F12 |
+| Attribute search | **v0.2**: for a variable parent SKU, list its variation SKUs with their attribute values, so the buyer picks one | F13 |
 
 ## 5. Search keywords
 
@@ -104,6 +107,16 @@ On top of STANDARDS §1. Checked against §4: the other plugins in §4 add produ
 | SKU search by exact or prefix, at most 10 suggestions | yes |
 | An option to limit the form to logged-in customers | yes |
 | Copy diagnostics, Site Health info | yes |
+
+**v0.2** (written from the "later" items above; all free, no outside connection, no new stored data, no new dependency):
+
+| Capability | In v0.2 |
+| --- | --- |
+| Upload a CSV of "SKU, quantity" lines on the form; the file is read in memory and never saved | **v0.2** (F11) |
+| "Order again" on a customer's own past orders in My Account, through the same add to cart | **v0.2** (F12) |
+| For a variable parent SKU, list its variation SKUs and attribute values (suggestion list, and under the refusal without JavaScript) | **v0.2** (F13) |
+
+Still later, and not part of v0.2: title search (needs an index we would have to store) and saved lists (new stored data). They stay in the "Not doing (v1)" list below until decided.
 
 All free: no account, no card, no key.
 
@@ -177,6 +190,39 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 - [ ] Given "Copy diagnostics" in Site Health → Info, then the text holds versions and the setting, and no SKU, name or email.
 - [ ] Given the setting "Only logged-in customers" is ticked, then F1's second box holds.
 
+### v0.2 flows
+
+v0.2 is done when every box below is ticked. The v0.1 flows above stay as they are. The rules of §6 hold for every v0.2 flow.
+
+**F11 CSV upload (v0.2).** Code: `Lines\CsvReader`, with `Form\Renderer` and `Form\Handler`.
+- [ ] Given the form, then it has one "Upload a CSV" file field beside the paste box, and works without JavaScript (the form is multipart).
+- [ ] Given a file of `AB-1,3` and `CD-2` (comma, semicolon or tab between the columns, a UTF-8 byte order mark allowed), then the lines are read as SKU and quantity, a line with no quantity means 1, and a first line of `sku,quantity` (any case) is skipped as a header.
+- [ ] Given rows, the paste box and a file all filled, then the order is rows, pasted lines, file lines, and the 100-line limit (`perfqo_max_lines`) counts all three together.
+- [ ] Given the same bad lines as F4 (a quantity of `2.5`, `0`, `-1`, `abc`; blank lines; trailing spaces), then they get the same messages and the other lines go on.
+- [ ] Given a file that is not a CSV (checked by extension and by reading it as text; the browser's type is not trusted), too large (over 100 KB, `perfqo_csv_max_bytes`, hard cap 1 MB), empty, unreadable or that failed to upload, then nothing is added from the whole form and the page says which: "That file is not a CSV", "That file is too large", "The file has no lines", "The file could not be read".
+- [ ] Given no file is chosen, then the field is ignored and nothing is said.
+- [ ] Given a guest and the form limited to logged-in customers, or a missing or expired nonce, then the file is not opened, nothing is added, and the F1 or F6 message shows.
+- [ ] Given any upload, then the file stays in PHP's temporary location, is not moved, not added to the media library and not stored in any option or meta, and a cell that starts with `=`, `+`, `-` or `@` is only looked up as a SKU and shown escaped.
+
+**F12 Order again (v0.2).** Code: `Orders\Button`, `Orders\Reorder`.
+- [ ] Given a logged-in customer on My Account → Orders or an order's page, when the order is theirs and its status is completed or processing (`perfqo_reorder_statuses`), then an "Order again" button is shown. A guest, another customer's order and any other status show no button.
+- [ ] Given the button is pressed, then each product line of the order goes through `Cart\Adder` with the quantity ordered (refunds are not subtracted), at today's price and stock; shipping, fee and tax lines are skipped; and a summary of added lines and per-line messages shows on the same page, with a link to the cart.
+- [ ] Given a product that is deleted, unpublished or no longer purchasable, then that line is refused with "This product is no longer available" and the others go on.
+- [ ] Given a variation line, then the variation and the attribute values recorded on the order item are added; given a variation whose attributes cannot be read or include "Any", then the line is refused as in F5.
+- [ ] Given an order with more than 100 product lines, then none is added and the page says "Up to 100 lines at a time".
+- [ ] Given an order that is not the buyer's, does not exist, or a guest POST, then nothing is added and the message is the same for all three: "You cannot order this again" (no hint whether the order exists).
+- [ ] Given an expired nonce, then nothing is added and the message is the one in F6.
+- [ ] Given an order whose every line is refused, then the summary says "0 lines added" with each reason, and the cart is unchanged.
+- [ ] Given the action, then nothing about it is stored: no order meta, no note, no log.
+
+**F13 Variation list (v0.2).** Code: `Rest\Variations`, `Form\VariationPicker`, and a hint from `Form\Handler`.
+- [ ] Given the buyer picks a variable parent in the suggestions, when the script asks `GET /performant-quick-order/v1/variations?sku=AB-1`, then it returns up to 50 published, purchasable variations of that parent (`perfqo_max_variations`, hard cap 100), each with its SKU, its attribute values as text and its stock status, ordered by menu order; picking one fills the row's SKU. Nothing is ever chosen for the buyer.
+- [ ] Given a SKU that is not an exact match for a published, visible variable parent, or a query under 2 characters, then it returns an empty list and the picker says "No choices for this SKU".
+- [ ] Given variations with no SKU of their own, then they are left out and the picker says how many "cannot be ordered here".
+- [ ] Given more variations than the limit, then the first ones show and the picker says "Showing the first 50".
+- [ ] Given a request without a valid nonce or, when limited, a login, then it is refused with 403.
+- [ ] Given JavaScript is off and a line holds a variable parent SKU, then the F5 message is unchanged and under it a list of up to 10 variation SKUs with their attribute values is shown (message code `variation_hint`, filterable through `perfqo_message`).
+
 ## 9. Design
 
 **Components** (one job each):
@@ -197,6 +243,13 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 | 12 | `Settings` | The one option | WordPress |
 | 13 | `Diagnostics` | Copy diagnostics and the Site Health info section (CORE C8) | 12 |
 | 14 | `Lifecycle` | Requirement check, activation, uninstall (CORE C1, C12) | WordPress |
+| 15 | **v0.2** `Lines\CsvReader` | Reads an uploaded CSV in memory into lines (SKU, quantity), with file-level and per-line errors; never saves the file | 1 |
+| 16 | **v0.2** `Orders\Button` | The "Order again" button on My Account → Orders and the order page, for the customer's own eligible orders | 11 |
+| 17 | **v0.2** `Orders\Reorder` | Verifies nonce and ownership, turns an order's product lines into lines, runs them through `Cart\Adder`, returns the summary | 2, 3, 6, 11 |
+| 18 | **v0.2** `Rest\Variations` | The variation list route for a variable parent SKU | 2, 11 |
+| 19 | **v0.2** `Form\VariationPicker` | The small script that shows the variation list and fills the row; loaded only on the form page | 18 |
+
+v0.2 adds no setting and no stored data. Form\Renderer, Form\Handler and Messages gain the file field, the combined line count and the `variation_hint` message.
 
 **Data:**
 
@@ -224,6 +277,11 @@ No tables, no meta, no transients, no cron.
 | `src/Access`, `src/Settings` | F1, F10 | guest, customer, administrator |
 | `src/Diagnostics` | F10 | administrator, shop_manager |
 | `src/Lifecycle` | §14 | administrator |
+| `src/Lines/CsvReader` (v0.2) | F11 | guest, customer |
+| `src/Orders/Button`, `src/Orders/Reorder` (v0.2) | F12 | customer |
+| `src/Rest/Variations`, `src/Form/VariationPicker` (v0.2) | F13 | guest, customer |
+
+**v0.2 hooks and REST:** one more route, `GET /performant-quick-order/v1/variations` with `sku`; same permission as the suggestion route, at most 50 items. The order button posts to the My Account page with the nonce `perfqo_reorder_<order id>`. New filters: `perfqo_csv_max_bytes` (default 102400, hard cap 1 MB), `perfqo_reorder_statuses` (default completed, processing), `perfqo_max_variations` (default 50, hard cap 100). WooCommerce hooks to verify before use (§15): `woocommerce_my_account_my_orders_actions`, `woocommerce_order_details_after_order_table`.
 
 ## 10. Performance budget
 
@@ -235,6 +293,11 @@ No tables, no meta, no transients, no cron.
 | Adding a list | ≤ 3 queries per line beyond WooCommerce's own, at most 100 lines; within 2 seconds for 100 lines on the large fixture, judged nightly | a test on that request |
 | Our admin screen | none; the setting adds 0 queries outside WooCommerce settings | |
 | Background work | none | |
+| **v0.2** The form page with the file field | still ≤ +1 query; the file field adds 0 queries and no script; `Form\VariationPicker` under 2 KB, loaded only on the form page | the same query and byte test as the form page |
+| **v0.2** A CSV upload | file read ≤ 100 KB in memory; 0 queries to read it; adding its lines is the "adding a list" budget above, counted together with rows and paste | the `LimitsTest` and a test on that request |
+| **v0.2** A variation list request | ≤ 2 queries (the parent by SKU, its variations), at most 50 rows; ≤ 50 ms on a fixture of a parent with 50 variations in a 50,000-product catalog, judged nightly | a REST test; the nightly measure |
+| **v0.2** My Account → Orders and the order page | +0 queries and 0 bytes of script from the button (it is a plain form button using the order WooCommerce already loaded); no load on any other page | a test counting queries and bytes |
+| **v0.2** Order again | ≤ 3 queries per line beyond WooCommerce's own, at most 100 lines; within 2 seconds for 100 lines on the large fixture, judged nightly | a test on that request |
 
 ## 11. Compatibility
 
@@ -244,6 +307,7 @@ No tables, no meta, no transients, no cron.
 - Block editor, classic editor: a block and a shortcode. No widget.
 - WooCommerce: HPOS and block checkout declared compatible; the plugin reads and writes only the cart.
 - Not part of Customer Portal.
+- **v0.2:** the "Order again" button uses WooCommerce's classic My Account endpoints; whether a block-based account page is covered is §15 question 6. The upload needs the host's PHP file uploads on (§15 question 7); when they are off, a chosen file says "The file could not be read" and the rest of the form still works.
 
 ## 12. Tests that prove it
 
@@ -264,6 +328,19 @@ No tables, no meta, no transients, no cron.
 | Must never 9 | PHPUnit `LimitsTest` | 101 lines add nothing |
 | §14 | PHPUnit `LifecycleTest` | Uninstall removes the option |
 
+**v0.2 tests:**
+
+| Flow | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F11 | PHPUnit `CsvReaderTest` | Separators, header, byte order mark, blank lines, bad quantities, a non-CSV, too large, empty; nothing written to disk, options or meta |
+| F11 | PHPUnit `LimitsTest` (extended); Playwright `csv-upload.spec` | Rows plus paste plus file over 100 add nothing; a good file adds its lines with per-line messages |
+| F11 | PHPUnit `NoBypassTest` (extended) | CSV lines go through `add_to_cart` |
+| F12 | PHPUnit `ReorderTest` | Own order only; same message for another's, a missing one and a guest; deleted product refused on its line; variation lines; over 100 lines; nothing stored |
+| F12 | PHPUnit `ButtonTest` | Shown only for the owner and the eligible statuses; 0 extra queries |
+| F12 | Playwright `order-again.spec` | The button adds the lines and the summary shows on My Account |
+| F13 | PHPUnit `VariationsTest` | Exact parent SKU only, no draft or hidden parent, no SKU-less variation, limit, nonce, query count |
+| F13 | Playwright `variation-picker.spec` | Picking a variation fills the row; without JavaScript the hint lists the variation SKUs |
+
 Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreadsheet; two products sharing a SKU in imported data (the line is refused as ambiguous); the same SKU on several lines; a negative or decimal quantity; a very large quantity; a hidden or draft product; a variation of an unpublished parent; a guest when the form is limited; a cart-fragments plugin; WooCommerce deactivated (a notice on the Plugins screen, no fatal error); a theme that hides the shortcode output; multisite.
 
 ## 13. Privacy, security and outside connections
@@ -271,11 +348,13 @@ Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreads
 - **External requests:** none. No telemetry.
 - **Personal data:** none stored. The cart stays in WooCommerce's own session. No exporter or eraser is needed.
 - **Security:** the form needs a per-user nonce; the REST route needs a REST nonce and, when limited, a login; SKUs are sanitised with `sanitize_text_field`, quantities cast to integers; all messages are escaped on output; only published, visible products are resolved.
+- **v0.2:** an uploaded CSV is read from PHP's temporary file in memory and discarded with the request; it is not moved, stored or logged, and its type is decided by reading it. "Order again" reads only the signed-in customer's own order, checks ownership on the server, and stores nothing about the action. No new personal data is stored, no exporter or eraser is needed, and there is still no outside request.
 
 ## 14. Install, upgrade, deactivate, uninstall
 
 - **Install:** a requirement check that shows a notice on the Plugins screen, and does nothing else, when WooCommerce is missing or too old.
 - **Upgrade:** none needed from 0.1; later versions add, never rename.
+- **v0.2 upgrade and uninstall:** v0.2 adds no option, table or meta, so nothing migrates and the uninstall list does not change.
 - **Deactivate:** nothing stored in carts changes; the shortcode prints nothing.
 - **Uninstall:** removes the option. Products and orders are never touched.
 
@@ -285,6 +364,10 @@ Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreads
 2. WooCommerce's `add_to_cart` returns false and stores the reason as a notice: the developer confirms how to capture that text per line on the current release and the one before it, without leaving notices on the next page.
 3. Whether a cart-fragments plugin refreshes the mini-cart after a full-page POST: the developer tests with the common ones and records the result in the readme.
 4. Whether `wc_product_meta_lookup` has a usable index for prefix search on the SKU column on both supported releases; if not, the developer says what index is needed before any query is written.
+5. **v0.2.** How WooCommerce records a variation's attribute values on an order item, and whether they are enough for `Lines\Resolver` to add the same variation; the developer checks on the current release and the one before it.
+6. **v0.2.** Whether `woocommerce_my_account_my_orders_actions` and `woocommerce_order_details_after_order_table` exist and behave the same on both supported releases, and whether a block-based My Account page needs another hook; the developer confirms and records which pages show the button.
+7. **v0.2.** What happens to a multipart POST on the form page under the page-cache plugins in the CI matrix and with common hosts' upload limits (`file_uploads`, `upload_max_filesize`); the developer tests and records it in the readme.
+8. **v0.2.** Which index serves "the variations of a parent" on both supported releases (the parent id on the posts table, or `wc_product_meta_lookup`); the developer says if an index is missing before any query is written.
 
 ## 16. Sources
 
