@@ -81,10 +81,11 @@ final class Renderer {
 
 		return '<div class="perfqo">'
 			. ( null === $result ? '' : self::result( $result, $prefix ) )
-			. '<form method="post" class="perfqo-form"' . Suggest::form_attributes() . '>'
+			. '<form method="post" enctype="multipart/form-data" class="perfqo-form"' . Suggest::form_attributes() . '>'
 			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
 			. self::rows( $failed, $prefix )
 			. self::paste_box( $prefix )
+			. self::file_field( $prefix )
 			. sprintf(
 				'<p class="perfqo-actions"><button type="submit" name="perfqo_add" value="1" class="button wp-element-button">%s</button></p>',
 				esc_html__( 'Add all to cart', 'performant-quick-order' )
@@ -182,6 +183,22 @@ final class Renderer {
 			esc_html( sprintf( __( 'Quantity, line %d', 'performant-quick-order' ), $n ) ),
 			esc_attr( null === $line ? '1' : $line['raw_qty'] ),
 			esc_attr( $prefix . '-list-' . $n )
+		);
+	}
+
+	/**
+	 * The CSV file field, always empty: browsers cannot refill a file input (F11). The server
+	 * decides what the file holds by reading it, so accept is only a hint to the browser.
+	 *
+	 * @param string $prefix Id prefix for this form.
+	 * @return string
+	 */
+	private static function file_field( string $prefix ): string {
+		$id = $prefix . '-csv';
+		return sprintf(
+			'<p class="perfqo-csv"><label for="%1$s">%2$s</label><input type="file" id="%1$s" name="perfqo_csv" accept=".csv,text/csv"></p>',
+			esc_attr( $id ),
+			esc_html__( 'Upload a CSV', 'performant-quick-order' )
 		);
 	}
 

@@ -7,6 +7,7 @@
 
 namespace Performant\QuickOrder\Tests;
 
+use Performant\QuickOrder\Access;
 use Performant\QuickOrder\Form\Renderer;
 use WP_UnitTestCase;
 
@@ -66,6 +67,35 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $xp->query( '//input[@type="hidden"][@name="perfqo_nonce"]' )->length );
 		$this->assert_all_labelled( $xp );
 		$this->assertSame( 0, $xp->query( '//*[@role="alert"] | //*[contains(@class,"perfqo-summary")]' )->length );
+	}
+
+	public function test_form_is_multipart_with_csv_field_after_the_paste_box() {
+		$xp = $this->xpath( do_shortcode( '[perfqo_form]' ) );
+
+		$form = $xp->query( '//form[contains(@class,"perfqo-form")]' );
+		$this->assertSame( 'multipart/form-data', $form->item( 0 )->getAttribute( 'enctype' ) );
+
+		$file = $xp->query( '//input[@type="file"][@name="perfqo_csv"][@accept=".csv,text/csv"]' );
+		$this->assertSame( 1, $file->length );
+		$this->assertSame( 1, $xp->query( '//input[@type="file"]' )->length );
+		$this->assertSame( 'Upload a CSV', trim( $xp->query( '//label[@for="' . $file->item( 0 )->getAttribute( 'id' ) . '"]' )->item( 0 )->textContent ) );
+
+		$this->assertSame(
+			1,
+			$xp->query( '//p[contains(@class,"perfqo-paste")]/following-sibling::*[1][contains(@class,"perfqo-csv")]' )->length,
+			'The file field sits right after the paste box'
+		);
+		$this->assert_all_labelled( $xp );
+	}
+
+	public function test_login_message_has_no_csv_field() {
+		update_option( Access::OPTION, 'yes' );
+		$html = do_shortcode( '[perfqo_form]' );
+		delete_option( Access::OPTION );
+
+		$this->assertStringContainsString( 'perfqo-login', $html );
+		$this->assertStringNotContainsString( 'type="file"', $html );
+		$this->assertStringNotContainsString( 'enctype', $html );
 	}
 
 	public function test_result_with_failed_lines_reopens_them_with_messages() {
