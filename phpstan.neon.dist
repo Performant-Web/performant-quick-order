@@ -27,3 +27,8 @@ parameters:
 				- class.notFound
 				- function.notFound
 			path: src/Orders/Reorder.php
+		-
+			identifiers:
+				- class.notFound
+				- function.notFound
+			path: src/Orders/Button.php

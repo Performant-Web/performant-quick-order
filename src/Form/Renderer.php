@@ -80,7 +80,7 @@ final class Renderer {
 		$failed = null === $result ? array() : $result['failed'];
 
 		return '<div class="perfqo">'
-			. ( null === $result ? '' : self::result( $result, $prefix ) )
+			. ( null === $result ? '' : self::summary( $result, $prefix ) )
 			. '<form method="post" enctype="multipart/form-data" class="perfqo-form"' . Suggest::form_attributes() . '>'
 			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
 			. self::rows( $failed, $prefix )
@@ -94,14 +94,16 @@ final class Renderer {
 	}
 
 	/**
-	 * The summary, the whole-form notice and the list of failed lines (F6 box 1).
+	 * The summary, the whole-form notice and the list of failed lines (F6 box 1); the reorder
+	 * summary in My Account uses the same markup (F12 box 2).
 	 *
-	 * @param array  $result The Handler's result.
-	 * @param string $prefix Id prefix for this form.
+	 * @param array  $result The Handler's or Reorder's result.
+	 * @param string $prefix Id prefix for this form, so each failed line links to its row; '' when
+	 *                       there are no rows to link to.
 	 * @phpstan-param Result $result
 	 * @return string
 	 */
-	private static function result( array $result, string $prefix ): string {
+	public static function summary( array $result, string $prefix = '' ): string {
 		$added = (int) $result['added'];
 		/* translators: %d: number of lines added to the cart. */
 		$summary = esc_html( sprintf( _n( '%d line added', '%d lines added', $added, 'performant-quick-order' ), $added ) );
@@ -119,7 +121,9 @@ final class Renderer {
 				if ( '' === $line['text'] ) {
 					continue; // A row kept as typed, with no message of its own (an expired form).
 				}
-				$items .= sprintf( '<li><a href="#%s">%s</a></li>', esc_attr( $prefix . '-sku-' . ( $i + 1 ) ), esc_html( $line['text'] ) );
+				$items .= '' === $prefix
+					? '<li>' . esc_html( $line['text'] ) . '</li>'
+					: sprintf( '<li><a href="#%s">%s</a></li>', esc_attr( $prefix . '-sku-' . ( $i + 1 ) ), esc_html( $line['text'] ) );
 			}
 		}
 		if ( '' !== $items ) {
