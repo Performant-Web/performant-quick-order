@@ -76,12 +76,13 @@ final class Renderer {
 		}
 
 		Suggest::enqueue();
+		VariationPicker::enqueue();
 		$prefix = 'perfqo-' . ( ++self::$count );
 		$failed = null === $result ? array() : $result['failed'];
 
 		return '<div class="perfqo">'
 			. ( null === $result ? '' : self::summary( $result, $prefix ) )
-			. '<form method="post" enctype="multipart/form-data" class="perfqo-form"' . Suggest::form_attributes() . '>'
+			. '<form method="post" enctype="multipart/form-data" class="perfqo-form"' . Suggest::form_attributes() . VariationPicker::form_attributes() . '>'
 			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
 			. self::rows( $failed, $prefix )
 			. self::paste_box( $prefix )
