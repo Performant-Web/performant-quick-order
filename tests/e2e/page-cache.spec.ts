@@ -1,0 +1,106 @@
+import { test, expect, type Browser, type BrowserContext, type Page } from '@wordpress/e2e-test-utils-playwright';
+import { submitLoginForm } from './utils/login';
+import { pageCache } from './utils/debug-log';
+
+// SPEC F9 box 2, §6 Must never 10, §12 row F9: behind a page cache, the form page never shows one
+// customer's nonce to another. The fixture (tests/e2e/fixtures/page-cache.php) stands in for a cache
+// plugin, and it caches logged-in requests too, the worst case.
+test.describe( 'Form page behind a page cache', () => {
+	const stamp = Date.now();
+	const sku = `E2E-CACHE-${ stamp }`;
+	const name = `Page cache ${ stamp }`;
+	const password = `pw-${ stamp }-Cache!`;
+	const logins = [ `e2e-cache-a-${ stamp }`, `e2e-cache-b-${ stamp }` ];
+	const customerIds: number[] = [];
+	const pageIds: number[] = [];
+	let productId = 0;
+	let formLink = '';
+	let plainLink = '';
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		pageCache( 'on' );
+
+		const product = await requestUtils.rest( {
+			method: 'POST',
+			path: '/wc/v3/products',
+			data: { name, sku, regular_price: '5', status: 'publish' },
+		} );
+		productId = product.id;
+
+		for ( const login of logins ) {
+			const customer = await requestUtils.rest( {
+				method: 'POST',
+				path: '/wc/v3/customers',
+				data: { email: `${ login }@example.com`, username: login, password },
+			} );
+			customerIds.push( customer.id );
+		}
+
+		const form = await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/pages',
+			data: { title: `Cache form ${ stamp }`, content: '[perfqo_form]', status: 'publish' },
+		} );
+		const plain = await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/pages',
+			data: { title: `Cache plain ${ stamp }`, content: 'No form on this page.', status: 'publish' },
+		} );
+		pageIds.push( form.id, plain.id );
+		formLink = form.link;
+		plainLink = plain.link;
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		pageCache( 'off' );
+		for ( const id of pageIds ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ id }`, params: { force: true } } );
+		}
+		for ( const id of customerIds ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/customers/${ id }`, params: { force: true } } );
+		}
+		if ( productId ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/products/${ productId }`, params: { force: true } } );
+		}
+	} );
+
+	async function signedInPage( browser: Browser, login: string ): Promise< { context: BrowserContext; page: Page } > {
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const page = await context.newPage();
+		await submitLoginForm( page, login, password );
+		return { context, page };
+	}
+
+	test( 'two customers get different nonces, and the form page is never served from the cache', async ( { browser } ) => {
+		const a = await signedInPage( browser, logins[ 0 ] );
+		const responseA = await a.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		const nonceA = await a.page.locator( 'input[name="perfqo_nonce"]' ).inputValue();
+		expect( responseA?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+
+		const b = await signedInPage( browser, logins[ 1 ] );
+		const responseB = await b.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		const nonceB = await b.page.locator( 'input[name="perfqo_nonce"]' ).inputValue();
+		expect( responseB?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		expect( nonceB ).not.toBe( nonceA );
+
+		// Customer B adds the product through the form, so the page B sees is the one that works.
+		await b.page.getByLabel( 'SKU, line 1' ).fill( sku );
+		await b.page.getByLabel( 'Quantity, line 1' ).fill( '1' );
+		await b.page.getByRole( 'button', { name: 'Add all to cart' } ).click();
+		await expect( b.page.locator( '.perfqo-summary' ) ).toContainText( '1 line added' );
+
+		await a.context.close();
+		await b.context.close();
+	} );
+
+	test( 'a page without the form is cached, so the cache is really on', async ( { browser } ) => {
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const page = await context.newPage();
+		// The HTML is enough, as in order-again.spec.ts: the headers and the body are what the spec reads.
+		const first = await page.goto( plainLink, { waitUntil: 'domcontentloaded' } );
+		expect( first?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		const second = await page.goto( plainLink, { waitUntil: 'domcontentloaded' } );
+		expect( second?.headers()[ 'x-perfqo-cache' ] ).toBe( 'hit' );
+		await context.close();
+	} );
+} );
