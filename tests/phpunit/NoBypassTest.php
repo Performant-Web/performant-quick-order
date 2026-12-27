@@ -86,4 +86,56 @@ class NoBypassTest extends WP_UnitTestCase {
 		$this->assertSame( 2, $count );
 		$this->assertSame( $price, wc_get_product( $product->get_id() )->get_price() );
 	}
+
+	/**
+	 * Every file line passes validation and add_to_cart once; the price is unchanged.
+	 */
+	public function test_file_lines_use_the_same_path(): void {
+		$product = $this->simple();
+		$product->set_sku( 'NB-1' );
+		$product->save();
+		$price = wc_get_product( $product->get_id() )->get_price();
+
+		$validated = 0;
+		$added     = 0;
+		$v         = static function ( $ok ) use ( &$validated ) {
+			++$validated;
+			return $ok;
+		};
+		$a         = static function () use ( &$added ) {
+			++$added;
+		};
+		add_filter( 'woocommerce_add_to_cart_validation', $v );
+		add_action( 'woocommerce_add_to_cart', $a );
+
+		$path = get_temp_dir() . 'perfqo-nb.csv';
+		file_put_contents( $path, "NB-1,1\nNB-1,2" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$reader = new class() extends \Performant\QuickOrder\Lines\CsvReader {
+			protected function is_upload( string $path ): bool {
+				return file_exists( $path );
+			}
+		};
+		$result = \Performant\QuickOrder\Form\Handler::handle(
+			array(
+				'perfqo_add'   => '1',
+				'perfqo_nonce' => wp_create_nonce( 'perfqo_add' ),
+			),
+			array(
+				'name'     => 'o.csv',
+				'tmp_name' => $path,
+				'size'     => 13,
+				'error'    => UPLOAD_ERR_OK,
+			),
+			$reader
+		);
+		unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		remove_filter( 'woocommerce_add_to_cart_validation', $v );
+		remove_action( 'woocommerce_add_to_cart', $a );
+
+		$this->assertSame( 2, $result['added'] );
+		$this->assertSame( 2, $validated );
+		$this->assertSame( 2, $added );
+		$this->assertSame( $price, wc_get_product( $product->get_id() )->get_price() );
+		\Performant\QuickOrder\Form\Handler::reset();
+	}
 }

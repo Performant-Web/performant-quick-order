@@ -9,6 +9,7 @@ namespace Performant\QuickOrder\Form;
 
 use Performant\QuickOrder\Access;
 use Performant\QuickOrder\Cart\Adder;
+use Performant\QuickOrder\Lines\CsvReader;
 use Performant\QuickOrder\Lines\Parser;
 use Performant\QuickOrder\Lines\Resolver;
 use Performant\QuickOrder\Messages;
@@ -48,36 +49,46 @@ final class Handler {
 		if ( 'post' !== $method || ! isset( $_POST['perfqo_add'] ) ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- handle() verifies the nonce before anything is added; values are sanitised by Parser.
-		self::handle( wp_unslash( $_POST ) );
+		// $_FILES is not slashed; CsvReader validates every key it reads.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- handle() verifies the nonce before anything is added or the file is opened; values are sanitised by Parser and CsvReader.
+		$file = isset( $_FILES['perfqo_csv'] ) && is_array( $_FILES['perfqo_csv'] ) ? $_FILES['perfqo_csv'] : array();
+		self::handle( wp_unslash( $_POST ), $file );
+		// phpcs:enable
 	}
 
 	/**
 	 * Run a submit. Returns null, and adds nothing, when the visitor may not use the form.
 	 *
-	 * @param array<string, mixed> $post Unslashed POST data.
+	 * @param array<string, mixed> $post   Unslashed POST data.
+	 * @param array<string, mixed> $file   The $_FILES['perfqo_csv'] entry, if any.
+	 * @param CsvReader|null       $reader Reader (tests pass their own).
 	 * @return array|null
 	 * @phpstan-return Result|null
 	 */
-	public static function handle( array $post ): ?array {
+	public static function handle( array $post, array $file = array(), ?CsvReader $reader = null ): ?array {
 		if ( ! Access::can_use() || ! function_exists( 'WC' ) || null === WC()->cart ) {
 			return null;
 		}
 
-		$parsed = Parser::parse(
-			self::strings( $post['perfqo_sku'] ?? null ),
-			self::strings( $post['perfqo_qty'] ?? null ),
-			is_string( $post['perfqo_paste'] ?? null ) ? $post['perfqo_paste'] : ''
-		);
+		$skus   = self::strings( $post['perfqo_sku'] ?? null );
+		$qtys   = self::strings( $post['perfqo_qty'] ?? null );
+		$paste  = is_string( $post['perfqo_paste'] ?? null ) ? $post['perfqo_paste'] : '';
+		$parsed = Parser::parse( $skus, $qtys, $paste );
 
 		$nonce = is_string( $post['perfqo_nonce'] ?? null ) ? $post['perfqo_nonce'] : '';
 		if ( ! wp_verify_nonce( $nonce, 'perfqo_add' ) ) {
 			// Nothing is added; the rows come back as typed, with no line message of their own.
-			$kept = array();
-			foreach ( $parsed['lines'] as $line ) {
-				$kept[] = self::failed( $line, '' );
-			}
-			return self::finish( 0, $kept, Messages::text( 'expired' ) );
+			return self::finish( 0, self::kept( $parsed['lines'] ), Messages::text( 'expired' ) );
+		}
+
+		// The file is opened only now: access and the nonce have passed (F11 box 7).
+		$csv = ( $reader ?? new CsvReader() )->read( $file );
+		if ( null !== $csv['error'] ) {
+			// Nothing from the whole form is added; rows and paste come back as typed.
+			return self::finish( 0, self::kept( $parsed['lines'] ), Messages::text( $csv['error'] ) );
+		}
+		if ( array() !== $csv['pairs'] ) {
+			$parsed = Parser::parse( $skus, $qtys, $paste, $csv['pairs'] );
 		}
 
 		if ( null !== $parsed['error'] ) {
@@ -85,6 +96,22 @@ final class Handler {
 		}
 
 		return self::run( $parsed['lines'] );
+	}
+
+	/**
+	 * Lines handed back as typed, with no line message of their own.
+	 *
+	 * @param array $lines Parsed lines.
+	 * @phpstan-param list<Line> $lines
+	 * @return array
+	 * @phpstan-return list<FailedLine>
+	 */
+	private static function kept( array $lines ): array {
+		$kept = array();
+		foreach ( $lines as $line ) {
+			$kept[] = self::failed( $line, '' );
+		}
+		return $kept;
 	}
 
 	/**
