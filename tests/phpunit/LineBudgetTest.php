@@ -53,7 +53,7 @@ class LineBudgetTest extends WP_UnitTestCase {
 	 * resolve + add; WooCommerce's own cost is add_to_cart() alone for the same product,
 	 * equally cold. The difference is what we add.
 	 *
-	 * @param string $kind 'simple' or 'variation'.
+	 * @param string $kind 'simple', 'variation' or 'variable_parent'.
 	 * @dataProvider kinds
 	 */
 	public function test_line_costs_at_most_three_queries_beyond_woocommerce( string $kind ) {
@@ -66,6 +66,9 @@ class LineBudgetTest extends WP_UnitTestCase {
 			$parent_id = $product->get_id();
 			$var_id    = 0;
 			$attrs     = array();
+		} elseif ( 'variable_parent' === $kind ) {
+			$this->assert_variable_parent_hint_budget();
+			return;
 		} else {
 			$attribute = new \WC_Product_Attribute();
 			$attribute->set_name( 'size' );
@@ -108,14 +111,53 @@ class LineBudgetTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A refused variable parent with its hint: the lookup, the parent, and of_parent().
+	 */
+	private function assert_variable_parent_hint_budget(): void {
+		$attribute = new \WC_Product_Attribute();
+		$attribute->set_name( 'size' );
+		$attribute->set_options( array( 'S', 'M' ) );
+		$attribute->set_visible( true );
+		$attribute->set_variation( true );
+		$parent = new \WC_Product_Variable();
+		$parent->set_sku( 'BUD-P' );
+		$parent->set_attributes( array( $attribute ) );
+		$parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_attributes( array( 'size' => 'S' ) );
+		$variation->set_regular_price( 10 );
+		$variation->set_sku( 'BUD-PV' );
+		$variation->save();
+		\WC_Product_Variable::sync( $parent->get_id() );
+
+		// WooCommerce's own cost here is loading the parent product.
+		$parent_id = $parent->get_id();
+		$baseline  = $this->cold_queries(
+			static function () use ( $parent_id ) {
+				wc_get_product( $parent_id );
+			}
+		);
+
+		$queries = $this->cold_queries(
+			static function () {
+				$resolved = ( new Resolver() )->resolve( 'BUD-P' );
+				\Performant\QuickOrder\Rest\Variations::of_parent( (int) $resolved['product_id'], 10 );
+			}
+		);
+		$this->assertLessThanOrEqual( 3, $queries - $baseline, "line $queries, WooCommerce alone $baseline" );
+	}
+
+	/**
 	 * Cases.
 	 *
 	 * @return array
 	 */
 	public function kinds(): array {
 		return array(
-			'simple'    => array( 'simple' ),
-			'variation' => array( 'variation' ),
+			'simple'                    => array( 'simple' ),
+			'variation'                 => array( 'variation' ),
+			'variable parent with hint' => array( 'variable_parent' ),
 		);
 	}
 }

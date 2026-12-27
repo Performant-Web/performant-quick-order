@@ -67,4 +67,18 @@ test.describe( 'Variation picker', () => {
 		await expect( page.locator( '.perfqo-summary' ) ).toContainText( '1 line added' );
 		await context.close();
 	} );
+
+	test( 'without JavaScript a refused parent lists its variation SKUs', async ( { browser } ) => {
+		const context = await browser.newContext( { javaScriptEnabled: false, storageState: { cookies: [], origins: [] } } );
+		const page = await context.newPage();
+		await page.goto( pageLink );
+		await page.getByLabel( 'SKU, line 1' ).fill( parent );
+		await page.getByRole( 'button', { name: 'Add all to cart' } ).click();
+		await expect( page.locator( '.perfqo-error' ) ).toContainText( 'product with choices' );
+		const hint = page.locator( '.perfqo-variation-hint' );
+		await expect( hint ).toContainText( 'Choices:' );
+		await expect( hint ).toContainText( varSkus[ 0 ] );
+		await expect( hint ).toContainText( varSkus[ 1 ] );
+		await context.close();
+	} );
 } );

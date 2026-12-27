@@ -68,6 +68,24 @@ class MessagesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'csv_empty', 0 ), $seen );
 	}
 
+	public function test_variation_hint_has_no_line_prefix_and_is_filterable() {
+		$this->assertSame( 'Choices: A-1 (Blue), A-2 (Red)', Messages::text( 'variation_hint', 3, 'A', 'A-1 (Blue), A-2 (Red)' ) );
+
+		$seen = array();
+		add_filter(
+			'perfqo_message',
+			static function ( $text, $code, $line ) use ( &$seen ) {
+				$seen = array( $code, $line );
+				return $text;
+			},
+			10,
+			3
+		);
+		Messages::text( 'variation_hint', 3, 'A', 'A-1' );
+		remove_all_filters( 'perfqo_message' );
+		$this->assertSame( array( 'variation_hint', 3 ), $seen );
+	}
+
 	public function test_too_many_names_the_limit_without_prefix() {
 		$this->assertSame( 'Up to 100 lines at a time', Messages::text( 'too_many' ) );
 

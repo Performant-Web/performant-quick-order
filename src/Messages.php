@@ -31,6 +31,10 @@ final class Messages {
 		} elseif ( 'too_many' === $code ) {
 			/* translators: %d: the most lines one submit can hold. */
 			$text = sprintf( __( 'Up to %d lines at a time', 'performant-quick-order' ), Parser::max_lines() );
+		} elseif ( 'variation_hint' === $code ) {
+			// $wc_text carries the already joined "SKU (attributes)" entries; no line prefix, it sits under the line's message.
+			/* translators: %s: variation SKUs with their attribute values, e.g. "AB-1-BL (Blue, Large), AB-1-RD (Red, Large)". */
+			$text = sprintf( __( 'Choices: %s', 'performant-quick-order' ), $wc_text );
 		} elseif ( str_starts_with( $code, 'csv_' ) ) {
 			$text = self::file_text( $code );
 		} else {
