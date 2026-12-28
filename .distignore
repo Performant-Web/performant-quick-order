@@ -38,6 +38,7 @@ docker
 
 # The developer run checks out the factory and writes sandbox stubs next to the plugin;
 # Plugin Check builds the dist from the live checkout (Fable as Developer, 12-14).
-_factory/
+# No trailing slash: GNU tar's --exclude-from matches "_factory/" to nothing, so the folder would ship.
+_factory
 .env
 .env.*
