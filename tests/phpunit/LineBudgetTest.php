@@ -145,7 +145,11 @@ class LineBudgetTest extends WP_UnitTestCase {
 				\Performant\QuickOrder\Rest\Variations::of_parent( (int) $resolved['product_id'], 10 );
 			}
 		);
-		$this->assertLessThanOrEqual( 3, $queries - $baseline, "line $queries, WooCommerce alone $baseline" );
+		$this->assertLessThanOrEqual(
+			3,
+			$queries - $baseline,
+			sprintf( 'queries %d, baseline %d', $queries, $baseline )
+		);
 	}
 
 	/**
