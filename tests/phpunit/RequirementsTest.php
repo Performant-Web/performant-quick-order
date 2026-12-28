@@ -31,10 +31,31 @@ class RequirementsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '8.0', $unmet[0] );
 	}
 
+	public function test_old_php_notice_names_the_minimum_and_the_running_version() {
+		$this->assertSame(
+			array( sprintf( 'Performant Quick Order for WooCommerce needs PHP %1$s or newer; this site runs %2$s.', Requirements::MIN_PHP, '7.4.33' ) ),
+			Requirements::unmet( '7.4.33', '6.8' )
+		);
+	}
+
 	public function test_old_wordpress_is_reported() {
 		$unmet = Requirements::unmet( '8.3.0', '6.7.2' );
 		$this->assertCount( 1, $unmet );
 		$this->assertStringContainsString( '6.8', $unmet[0] );
+	}
+
+	public function test_old_wordpress_notice_names_the_minimum_and_the_running_version() {
+		$this->assertSame(
+			array( sprintf( 'Performant Quick Order for WooCommerce needs WordPress %1$s or newer; this site runs %2$s.', Requirements::MIN_WP, '6.7.2' ) ),
+			Requirements::unmet( '8.3.0', '6.7.2' )
+		);
+	}
+
+	public function test_old_woocommerce_notice_names_the_minimum_and_the_running_version() {
+		$this->assertSame(
+			array( sprintf( 'Performant Quick Order for WooCommerce needs WooCommerce %1$s or newer; this site runs %2$s.', Requirements::MIN_WC, '11.1.0' ) ),
+			Requirements::unmet_woocommerce( '11.1.0' )
+		);
 	}
 
 	public function test_both_old_are_both_reported() {
