@@ -7,7 +7,7 @@
 | Slug | `performant-quick-order` (free on WordPress.org when the research checked it, 2026-12-25: the plugin page redirects to search; recheck before submission) |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-quick-order.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -183,7 +183,7 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 - [ ] Given a product sold individually already in the cart, then the line is refused.
 
 **F9 No page caching.** Code: `Form\Cacheless`.
-- [ ] Given the form page, when requested, then the response has `Cache-Control: no-cache, must-revalidate, max-age=0, private`, `DONOTCACHEPAGE` is defined, and the nonce is a per-user nonce.
+- [ ] Given the form page, when requested, then the response has `Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private` (WordPress core's `nocache_headers()` set, as sent on the dev stack 2026-12-28), `DONOTCACHEPAGE` is defined, and the nonce is a per-user nonce.
 - [ ] Given a page cache plugin in the CI matrix, then two users never see each other's nonce.
 
 **F10 Diagnostics and settings.**
@@ -242,7 +242,7 @@ v0.2 is done when every box below is ticked. The v0.1 flows above stay as they a
 | 11 | `Access` | Who may use the form (everyone, or logged-in customers) | 12 |
 | 12 | `Settings` | The one option | WordPress |
 | 13 | `Diagnostics` | Copy diagnostics and the Site Health info section (CORE C8) | 12 |
-| 14 | `Lifecycle` | Requirement check, activation, uninstall (CORE C1, C12) | WordPress |
+| 14 | `Lifecycle` (in code: `Requirements` for the requirement check, `uninstall.php` for uninstall; no activation or deactivation hook) | Requirement check, uninstall (CORE C1, C12) | WordPress |
 | 15 | **v0.2** `Lines\CsvReader` | Reads an uploaded CSV in memory into lines (SKU, quantity), with file-level and per-line errors; never saves the file | 1 |
 | 16 | **v0.2** `Orders\Button` | The "Order again" button on My Account → Orders and the order page, for the customer's own eligible orders | 11 |
 | 17 | **v0.2** `Orders\Reorder` | Verifies nonce and ownership, turns an order's product lines into lines, runs them through `Cart\Adder`, returns the summary | 2, 3, 6, 11 |
@@ -276,7 +276,7 @@ No tables, no meta, no transients, no cron.
 | `src/Rest/SkuSearch`, `src/Form/Suggest` | F3 | guest, customer |
 | `src/Access`, `src/Settings` | F1, F10 | guest, customer, administrator |
 | `src/Diagnostics` | F10 | administrator, shop_manager |
-| `src/Lifecycle` | §14 | administrator |
+| `src/Requirements`, `uninstall.php` | §14 | administrator |
 | `src/Lines/CsvReader` (v0.2) | F11 | guest, customer |
 | `src/Orders/Button`, `src/Orders/Reorder` (v0.2) | F12 | customer |
 | `src/Rest/Variations`, `src/Form/VariationPicker` (v0.2) | F13 | guest, customer |
@@ -305,7 +305,7 @@ No tables, no meta, no transients, no cron.
 - Runs alongside: WooCommerce with the Cart and Checkout blocks and the classic shortcodes; Performant Quantity Rules (honoured; the form beside Request a Quote and Purchase Orders needs no code of theirs); a page cache plugin; a cart-fragments plugin (the mini-cart refreshes after the add; §15 question 3).
 - Multisite: supported per site; network activation behaves as activation on each site.
 - Block editor, classic editor: a block and a shortcode. No widget.
-- WooCommerce: HPOS and block checkout declared compatible; the plugin reads and writes only the cart.
+- WooCommerce: HPOS and block checkout declared compatible; the plugin writes only the cart. "Order again" (v0.2) reads the signed-in customer's own orders and writes nothing.
 - Not part of Customer Portal.
 - **v0.2:** the "Order again" button uses WooCommerce's classic My Account endpoints; whether a block-based account page is covered is §15 question 6. The upload needs the host's PHP file uploads on (§15 question 7); when they are off, a chosen file says "The file could not be read" and the rest of the form still works.
 
@@ -347,7 +347,7 @@ Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreads
 
 - **External requests:** none. No telemetry.
 - **Personal data:** none stored. The cart stays in WooCommerce's own session. No exporter or eraser is needed.
-- **Security:** the form needs a per-user nonce; the REST route needs a REST nonce and, when limited, a login; SKUs are sanitised with `sanitize_text_field`, quantities cast to integers; all messages are escaped on output; only published, visible products are resolved.
+- **Security:** the form needs a per-user nonce; the REST route needs a REST nonce and, when limited, a login; SKUs are sanitised with `sanitize_text_field`, and a quantity must be digits only, a whole number of 1 or more (F4); all messages are escaped on output; only published, visible products are resolved.
 - **v0.2:** an uploaded CSV is read from PHP's temporary file in memory and discarded with the request; it is not moved, stored or logged, and its type is decided by reading it. "Order again" reads only the signed-in customer's own order, checks ownership on the server, and stores nothing about the action. No new personal data is stored, no exporter or eraser is needed, and there is still no outside request.
 
 ## 14. Install, upgrade, deactivate, uninstall
@@ -355,8 +355,8 @@ Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreads
 - **Install:** a requirement check that shows a notice on the Plugins screen, and does nothing else, when WooCommerce is missing or too old.
 - **Upgrade:** none needed from 0.1; later versions add, never rename.
 - **v0.2 upgrade and uninstall:** v0.2 adds no option, table or meta, so nothing migrates and the uninstall list does not change.
-- **Deactivate:** nothing stored in carts changes; the shortcode prints nothing.
-- **Uninstall:** removes the option. Products and orders are never touched.
+- **Deactivate:** nothing stored in carts changes, and the option stays. The block prints nothing. The shortcode is no longer registered, so its text `[perfqo_form]` shows as plain text on any page that still holds it (checked on the dev stack, 2026-12-28); remove it from pages before deactivating. The form, the SKU and variation routes and "Order again" stop, as they are registered only when the plugin boots. See `docs/ROLLBACK.md`.
+- **Uninstall:** removes the option on every site of a network. Products, orders and carts are never touched.
 
 ## 15. Open questions
 
