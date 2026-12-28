@@ -48,6 +48,16 @@ class VariationPickerTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_script_is( VariationPicker::HANDLE, 'enqueued' ) );
 	}
 
+	/**
+	 * Each WooCommerce stock status code gets its own word: the buyer reads these as the shop's stock.
+	 */
+	public function test_stock_words_match_status_codes(): void {
+		$attrs = VariationPicker::form_attributes();
+		$this->assertStringContainsString( ' data-perfqo-text-instock="In stock"', $attrs );
+		$this->assertStringContainsString( ' data-perfqo-text-outofstock="Out of stock"', $attrs );
+		$this->assertStringContainsString( ' data-perfqo-text-onbackorder="On backorder"', $attrs );
+	}
+
 	public function test_script_is_under_2kb(): void {
 		$this->assertLessThan( 2048, filesize( PERFQO_DIR . '/assets/js/variation-picker.js' ) );
 	}

@@ -61,7 +61,7 @@ class VariationsTest extends WP_UnitTestCase {
 	 *
 	 * @param int    $parent_id Parent.
 	 * @param string $sku       SKU.
-	 * @param array  $args      Optional: order, size, price, status.
+	 * @param array  $args      Optional: order, size, price, status, stock.
 	 * @return int
 	 */
 	private function variation( int $parent_id, string $sku, array $args = array() ): int {
@@ -72,6 +72,7 @@ class VariationsTest extends WP_UnitTestCase {
 		$v->set_attributes( array( 'size' => $args['size'] ?? 'Large' ) );
 		$v->set_regular_price( $args['price'] ?? '5' );
 		$v->set_status( $args['status'] ?? 'publish' );
+		$v->set_stock_status( $args['stock'] ?? 'instock' );
 		$v->save();
 		return $v->get_id();
 	}
@@ -182,6 +183,23 @@ class VariationsTest extends WP_UnitTestCase {
 
 		foreach ( array( 'AB', 'SIMPLE-1', 'DR-1', 'HI-1', 'NOPE-1' ) as $sku ) {
 			$this->assertSame( self::EMPTY_SHAPE, $this->get( $sku )->get_data(), $sku );
+		}
+	}
+
+	/**
+	 * The stock code the route returns is the one WooCommerce holds for each variation.
+	 */
+	public function test_stock_code_matches_product(): void {
+		$p   = $this->parent( 'ST-1' );
+		$ids = array();
+		foreach ( array( 'instock', 'outofstock', 'onbackorder' ) as $status ) {
+			$ids[ $status ] = $this->variation( $p->get_id(), 'ST-1-' . $status, array( 'stock' => $status ) );
+		}
+		$listed = array_column( $this->get( 'ST-1' )->get_data()['variations'], 'stock_status', 'sku' );
+		foreach ( $ids as $status => $id ) {
+			$sku = 'ST-1-' . $status;
+			$this->assertSame( wc_get_product( $id )->get_stock_status(), $listed[ $sku ], $sku );
+			$this->assertSame( $status, $listed[ $sku ], $sku );
 		}
 	}
 
