@@ -61,6 +61,13 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertSame( PERFQO_VERSION, $this->value( 'plugin_version' ) );
 	}
 
+	public function test_woocommerce_version_is_the_running_wc_version() {
+		if ( ! defined( 'WC_VERSION' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		$this->assertSame( WC_VERSION, $this->value( 'woocommerce_version' ) );
+	}
+
 	public function test_setting_reads_no_when_unset() {
 		delete_option( Access::OPTION );
 		$this->assertSame( 'No', $this->value( 'logged_in_only' ) );
