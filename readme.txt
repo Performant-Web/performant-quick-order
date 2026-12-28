@@ -13,6 +13,8 @@ Type or paste SKUs and quantities, and add every line to the WooCommerce cart at
 
 Performant Quick Order for WooCommerce is in development and not yet released.
 
+It needs WooCommerce 11.2 or newer. Without WooCommerce, the plugin shows a notice on the Plugins screen and does nothing else.
+
 == Frequently Asked Questions ==
 
 = Does the mini-cart update after Add all to cart? =
