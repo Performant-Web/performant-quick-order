@@ -71,7 +71,7 @@ final class SkuSearch {
 	 * Answer a search.
 	 *
 	 * @param WP_REST_Request $request The request.
-	 * @return array<int,array{sku:string,name:string,type:string}>
+	 * @return array<int,array{sku:string,name:string,type:string,image:string}>
 	 */
 	public static function handle( WP_REST_Request $request ): array {
 		$q = (string) $request->get_param( 'q' );
@@ -90,10 +90,15 @@ final class SkuSearch {
 				"SELECT l.sku, p.post_title AS name, p.post_type AS type, ( SELECT t.slug FROM {$wpdb->term_relationships} tr
 					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_type'
 					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
-					WHERE tr.object_id = p.ID LIMIT 1 ) AS product_type
+					WHERE tr.object_id = p.ID LIMIT 1 ) AS product_type,
+					COALESCE( NULLIF( NULLIF( tm.meta_value, '' ), '0' ), NULLIF( NULLIF( ptm.meta_value, '' ), '0' ) ) AS image_id, am.meta_value AS image_meta
 				FROM {$wpdb->wc_product_meta_lookup} l
 				INNER JOIN {$wpdb->posts} p ON p.ID = l.product_id
 				INNER JOIN {$wpdb->posts} pp ON pp.ID = IF( p.post_type = 'product_variation', p.post_parent, p.ID )
+					LEFT JOIN {$wpdb->postmeta} tm ON tm.post_id = p.ID AND tm.meta_key = '_thumbnail_id'
+					LEFT JOIN {$wpdb->postmeta} ptm ON ptm.post_id = pp.ID AND ptm.meta_key = '_thumbnail_id'
+					LEFT JOIN {$wpdb->postmeta} am ON am.meta_key = '_wp_attachment_metadata'
+						AND am.post_id = COALESCE( NULLIF( NULLIF( tm.meta_value, '' ), '0' ), NULLIF( NULLIF( ptm.meta_value, '' ), '0' ) )
 				WHERE ( l.sku = %s OR l.sku LIKE %s OR l.product_id = %d OR l.global_unique_id = %s ) AND l.sku <> ''
 				AND p.post_status = 'publish' AND pp.post_status = 'publish'
 				AND ( p.post_type = 'product_variation' OR ( p.post_type = 'product' AND EXISTS (
@@ -122,9 +127,10 @@ final class SkuSearch {
 		$out = array();
 		foreach ( (array) $rows as $row ) {
 			$out[] = array(
-				'sku'  => (string) $row['sku'],
-				'name' => (string) $row['name'],
-				'type' => self::type_of( $row ),
+				'sku'   => (string) $row['sku'],
+				'name'  => (string) $row['name'],
+				'type'  => self::type_of( $row ),
+				'image' => self::image_of( $row ),
 			);
 		}
 		return $out;
@@ -149,5 +155,32 @@ final class SkuSearch {
 			return 'variation';
 		}
 		return 'variable' === $row['product_type'] ? 'variable' : 'simple';
+	}
+
+	/**
+	 * The address of the product's small image, or "". Built from the metadata the query already read, so it adds no query.
+	 *
+	 * @param array<string,mixed> $row A row from the query: image_id and image_meta.
+	 */
+	private static function image_of( array $row ): string {
+		$meta = maybe_unserialize( $row['image_meta'] ?? '' );
+		if ( ! is_array( $meta ) || empty( $row['image_id'] ) || ! is_string( $meta['file'] ?? null ) ) {
+			return '';
+		}
+		$size = '';
+		foreach ( array( 'woocommerce_gallery_thumbnail', 'thumbnail' ) as $name ) {
+			if ( isset( $meta['sizes'][ $name ]['file'] ) && is_string( $meta['sizes'][ $name ]['file'] ) && '' !== $meta['sizes'][ $name ]['file'] ) {
+				$size = $meta['sizes'][ $name ]['file'];
+				break;
+			}
+		}
+		if ( '' === $size ) {
+			return '';
+		}
+		$base = trailingslashit( wp_get_upload_dir()['baseurl'] );
+		// Filtered with the full file's address so offload and CDN plugins apply; the size's file name then replaces the full file's.
+		$full = (string) apply_filters( 'wp_get_attachment_url', $base . $meta['file'], (int) $row['image_id'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+		$pos  = strrpos( $full, '/' );
+		return esc_url_raw( false === $pos ? '' : substr( $full, 0, $pos + 1 ) . $size );
 	}
 }
