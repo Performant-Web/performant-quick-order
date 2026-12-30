@@ -181,7 +181,7 @@ class Renderer {
 		}
 
 		return sprintf(
-			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off" list="%9$s"%4$s>%5$s<datalist id="%9$s"></datalist></td>'
+			'<tr class="perfqo-row"><td><label class="screen-reader-text" for="%1$s">%2$s</label><input type="text" id="%1$s" name="perfqo_sku[]" value="%3$s" autocomplete="off"%4$s>%5$s</td>'
 			. '<td><label class="screen-reader-text" for="%6$s">%7$s</label><input type="number" id="%6$s" name="perfqo_qty[]" value="%8$s" min="1" step="1" inputmode="numeric"%4$s></td></tr>',
 			esc_attr( $sku_id ),
 			/* translators: %d: row number. */
@@ -192,8 +192,7 @@ class Renderer {
 			esc_attr( $qty_id ),
 			/* translators: %d: row number. */
 			esc_html( sprintf( __( 'Quantity, line %d', 'performant-quick-order' ), $n ) ),
-			esc_attr( null === $line ? '1' : $line['raw_qty'] ),
-			esc_attr( $prefix . '-list-' . $n )
+			esc_attr( null === $line ? '1' : $line['raw_qty'] )
 		);
 	}
 

@@ -70,7 +70,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Reorder from a past order | **v0.2**: "Order again" on the customer's own orders in My Account | F12 |
 | Attribute search | **v0.2**: for a variable parent SKU, list its variation SKUs with their attribute values, so the buyer picks one | F13 |
 | Search by product ID, or by Global Unique ID | **v0.3**: the suggestion route also finds an exact product ID or Global Unique ID (F3); the lookup is indexed | §7 |
-| Product images in the search results | later | §7 |
+| Product images in the search results | **v0.3**: each suggestion shows the product's image, SKU and name in an accessible list (F3) | F3 |
 | Four more label formats for a search result's product name | later; the free and paid split of these is open (§15 question 1) | §7 |
 | An "Add New Row" button | later: v0.1 has five fixed rows | §7 |
 | Exclude out-of-stock products from search | v0.3: follows WooCommerce's "Hide out of stock items" setting (F3, F13) | §7 |
@@ -162,6 +162,7 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 - [ ] Given the buyer types "AB-1", when the script asks `GET /performant-quick-order/v1/sku?q=AB-1`, then it returns at most 10 products whose SKU equals or starts with it, each with SKU, name, type, and the address of a small image or an empty string, ordered by SKU.
 - [ ] Given a product's ID or Global Unique ID typed exactly, then it is suggested first, with its SKU (v0.3); a product with no SKU is never suggested.
 - [ ] Given WooCommerce's "Hide out of stock items" is ticked (v0.3), then an out-of-stock product or variable parent is not suggested; an on-backorder one is. Unticked, all are suggested. No setting of our own.
+- [ ] Given suggestions, then each shows the product's image, SKU and name, and the list works by keyboard and screen reader (v0.3): a WAI-ARIA combobox with a listbox drawn by `Form\Suggest`, no `<datalist>`; Down and Up move, Enter picks, Escape closes; a polite live region says how many there are. A product with no image gets an empty space of the same size.
 - [ ] Given a query of fewer than 2 characters, then it returns nothing and makes no query.
 - [ ] Given a catalog of 50,000 products, then the lookup uses the SKU column of `wc_product_meta_lookup` and stays within §10.
 - [ ] Given a draft, private or hidden product, then it is never suggested; and given a request without a valid nonce or, when limited, a login, then it is refused with 403.

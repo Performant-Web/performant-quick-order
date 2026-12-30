@@ -1,6 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-// SPEC F13: picking a variable parent in the suggestions lists its variations; pressing one fills the row.
+// SPEC F13: picking a variable parent in the suggestion list lists its variations; pressing one fills the row.
 test.describe( 'Variation picker', () => {
 	const stamp = Date.now();
 	const parent = `E2E-VP-${ stamp }`;
@@ -45,16 +45,17 @@ test.describe( 'Variation picker', () => {
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const page = await context.newPage();
 		await page.goto( pageLink );
-		const sku = page.getByLabel( 'SKU, line 1' );
+		const sku = page.getByRole( 'combobox', { name: 'SKU, line 1' } );
+		const option = ( value: string ) => page.getByRole( 'option', { name: new RegExp( `^${ value } —` ) } );
 
 		await sku.fill( simple );
-		await expect( page.locator( `datalist option[value="${ simple }"]` ) ).toBeAttached();
-		await sku.dispatchEvent( 'change' );
+		await option( simple ).click();
+		await expect( sku ).toHaveValue( simple );
 		await expect( page.locator( '.perfqo-variations' ) ).toHaveCount( 0 );
 
 		await sku.fill( parent );
-		await expect( page.locator( `datalist option[value="${ parent }"]` ) ).toBeAttached();
-		await sku.dispatchEvent( 'change' );
+		await option( parent ).click();
+		await expect( sku ).toHaveValue( parent );
 
 		const list = page.locator( '.perfqo-variations' );
 		await expect( list.getByRole( 'button' ) ).toHaveCount( 2 );

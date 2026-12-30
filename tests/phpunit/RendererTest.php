@@ -69,6 +69,20 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $xp->query( '//*[@role="alert"] | //*[contains(@class,"perfqo-summary")]' )->length );
 	}
 
+	/**
+	 * Suggestions are drawn by the script as a listbox (SPEC F3); the markup is a plain text field,
+	 * and the form carries what the script reads.
+	 */
+	public function test_sku_fields_are_plain_text_without_a_datalist() {
+		$xp = $this->xpath( do_shortcode( '[perfqo_form]' ) );
+
+		$this->assertSame( 0, $xp->query( '//datalist | //input[@list] | //*[@role="combobox"]' )->length );
+		$form = $xp->query( '//form' )->item( 0 );
+		$this->assertStringContainsString( 'performant-quick-order/v1/sku', $form->getAttribute( 'data-perfqo-rest' ) );
+		$this->assertNotSame( '', $form->getAttribute( 'data-perfqo-nonce' ) );
+		$this->assertStringContainsString( '%d', $form->getAttribute( 'data-perfqo-text-found' ) );
+	}
+
 	public function test_form_is_multipart_with_csv_field_after_the_paste_box() {
 		$xp = $this->xpath( do_shortcode( '[perfqo_form]' ) );
 

@@ -31,6 +31,7 @@
 				b.onmousedown = ( e ) => e.preventDefault();
 				b.onclick = () => {
 					i.value = x.sku;
+					delete i.dataset.perfqoType;
 					clear();
 					i.focus();
 				};
@@ -46,10 +47,7 @@
 		f.addEventListener( 'change', ( e ) => {
 			const i = e.target;
 			clear();
-			const o = [ ...( i.list ? i.list.options : [] ) ].find(
-				( x ) => x.value === i.value
-			);
-			if ( ! o || o.dataset.perfqoType !== 'variable' ) {
+			if ( i.dataset.perfqoType !== 'variable' ) {
 				return;
 			}
 			const u = new URL( url, window.location.href );
