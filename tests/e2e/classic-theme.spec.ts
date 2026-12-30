@@ -47,8 +47,10 @@ test.describe( 'Quick Order under a classic theme', () => {
 		const guest = await context.newPage();
 		await guest.goto( formLink );
 
+		await expect( guest.locator( '#perfqo-classic-fixture' ) ).toBeVisible();
 		await expect( guest.getByLabel( /^SKU, line \d+$/ ) ).toHaveCount( 5 );
 		await expect( guest.getByLabel( 'Or paste a list' ) ).toBeVisible();
+		await expect( guest.getByLabel( 'Upload a CSV' ) ).toBeVisible();
 		await expect( guest.getByRole( 'button', { name: 'Add all to cart' } ) ).toBeVisible();
 
 		await guest.getByLabel( 'SKU, line 1' ).fill( sku );
@@ -69,7 +71,9 @@ test.describe( 'Quick Order under a classic theme', () => {
 		const guest = await context.newPage();
 		await guest.goto( blockLink );
 
+		await expect( guest.locator( '#perfqo-classic-fixture' ) ).toBeVisible();
 		await expect( guest.getByLabel( /^SKU, line \d+$/ ) ).toHaveCount( 5 );
+		await expect( guest.getByLabel( 'Upload a CSV' ) ).toBeVisible();
 		await expect( guest.getByRole( 'button', { name: 'Add all to cart' } ) ).toBeVisible();
 		await context.close();
 	} );
