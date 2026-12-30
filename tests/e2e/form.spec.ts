@@ -1,3 +1,4 @@
+import path from 'path';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 // SPEC F1, §9 Blocks\Register: the block's main flow. The administrator inserts the block in a page,
@@ -38,6 +39,52 @@ test.describe( 'Quick Order Form block', () => {
 		const cart = await ( await guest.request.get( '/wp-json/wc/store/v1/cart' ) ).json();
 		const inCart = cart.items.map( ( item: { name: string; quantity: number } ) => [ item.name, item.quantity ] );
 		expect( inCart ).toEqual( [ [ name, 2 ] ] );
+		await context.close();
+	} );
+} );
+
+// SPEC F3: the suggestion list shows each product's image, SKU and name, and works by keyboard.
+test.describe( 'SKU suggestions', () => {
+	const stamp = Date.now();
+	const sku = `E2E-SUG-${ stamp }`;
+	const name = `Suggested ${ stamp }`;
+	let pageLink = '';
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		const media = await requestUtils.uploadMedia( path.join( __dirname, 'fixtures', 'product-image.png' ) );
+		await requestUtils.rest( {
+			method: 'POST',
+			path: '/wc/v3/products',
+			data: { name, sku, regular_price: '5', status: 'publish', images: [ { id: media.id } ] },
+		} );
+		const created = await requestUtils.createPage( {
+			title: `Suggestions ${ stamp }`,
+			content: '<!-- wp:shortcode -->[perfqo_form]<!-- /wp:shortcode -->',
+			status: 'publish',
+		} );
+		pageLink = created.link;
+	} );
+
+	test( 'a guest picks a suggestion by keyboard and orders it', async ( { browser } ) => {
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const page = await context.newPage();
+		await page.goto( pageLink );
+		const field = page.getByRole( 'combobox', { name: 'SKU, line 1' } );
+
+		await field.pressSequentially( sku.slice( 0, -2 ) );
+		const first = page.getByRole( 'listbox' ).getByRole( 'option' ).first();
+		await expect( first ).toContainText( `${ sku } — ${ name }` );
+		await expect( first.locator( 'img' ) ).toHaveAttribute( 'alt', '' );
+		await expect( field ).toHaveAttribute( 'aria-expanded', 'true' );
+
+		await field.press( 'ArrowDown' );
+		await expect( field ).toHaveAttribute( 'aria-activedescendant', ( await first.getAttribute( 'id' ) ) ?? '' );
+		await field.press( 'Enter' );
+		await expect( field ).toHaveValue( sku );
+		await expect( field ).toHaveAttribute( 'aria-expanded', 'false' );
+
+		await page.getByRole( 'button', { name: 'Add all to cart' } ).click();
+		await expect( page.locator( '.perfqo-summary' ) ).toContainText( '1 line added' );
 		await context.close();
 	} );
 } );

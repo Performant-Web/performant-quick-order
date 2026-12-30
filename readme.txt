@@ -48,10 +48,15 @@ Yes. Typing a product's ID or its Global Unique ID (GTIN, UPC, EAN or ISBN) exac
 
 Only when WooCommerce allows it. If WooCommerce → Settings → Products → Inventory has "Hide out of stock items from the catalog" ticked, out-of-stock products are left out of the SKU suggestions and of a variable product's variation list. When it is not ticked, they are shown as before. The plugin has no setting of its own for this. Adding still goes through WooCommerce: a typed out-of-stock SKU is refused by WooCommerce.
 
+== Screenshots ==
+
+1. Suggestions under a SKU field: each product's image, SKU and name.
+
 == Changelog ==
 
 = 0.3.0 =
 * In development.
+* SKU suggestions show each product's image, SKU and name in a list that works by keyboard and screen reader, in place of the browser's plain list.
 * SKU suggestions also find a product by its exact ID or Global Unique ID.
 * Out-of-stock products and variations are left out of suggestions and the variation list when WooCommerce's "Hide out of stock items" setting is ticked.
 
