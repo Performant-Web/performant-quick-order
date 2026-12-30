@@ -115,14 +115,16 @@ class SkuSearchTest extends WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				array(
-					'sku'  => 'AB-1',
-					'name' => 'Item AB-1',
-					'type' => 'variable',
+					'sku'   => 'AB-1',
+					'name'  => 'Item AB-1',
+					'type'  => 'variable',
+					'image' => '',
 				),
 				array(
-					'sku'  => 'AB-1-BL',
-					'name' => 'Item AB-1', // A variation takes its parent's title.
-					'type' => 'variation',
+					'sku'   => 'AB-1-BL',
+					'name'  => 'Item AB-1', // A variation takes its parent's title.
+					'type'  => 'variation',
+					'image' => '',
 				),
 			),
 			$data
@@ -342,5 +344,85 @@ class SkuSearchTest extends WP_UnitTestCase {
 			array( 'HS-BACK', 'HS-IN', 'HS-OUT', 'HS-PAR', 'HS-PAR-A' ),
 			wp_list_pluck( $this->search( 'HS-' )->get_data(), 'sku' )
 		);
+	}
+
+	/**
+	 * Give a post a featured image whose metadata lists a thumbnail size.
+	 *
+	 * @param int    $post_id Post.
+	 * @param string $name    File name stem.
+	 * @param string $size    Size name in the metadata.
+	 * @return int Attachment ID.
+	 */
+	private function feature( int $post_id, string $name, string $size = 'woocommerce_gallery_thumbnail' ): int {
+		$att = self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg' ) );
+		update_post_meta(
+			$att,
+			'_wp_attachment_metadata',
+			array(
+				'file'  => '2026/01/' . $name . '.jpg',
+				'sizes' => array( $size => array( 'file' => $name . '-100x100.jpg' ) ),
+			)
+		);
+		update_post_meta( $post_id, '_thumbnail_id', $att ); // set_post_thumbnail() refuses an attachment with no real file.
+		return $att;
+	}
+
+	/**
+	 * The image is the small size's address; a variation uses its parent's; none gives "".
+	 */
+	public function test_image_address(): void {
+		$p = $this->simple( 'IMG-1' );
+		$this->feature( $p->get_id(), 'pic' );
+		$q = $this->simple( 'IMG-2' );
+		$this->feature( $q->get_id(), 'plain', 'thumbnail' );
+		$this->simple( 'IMG-3' );
+		$parent = $this->variable( 'IMG-PAR' );
+		$this->feature( $parent->get_id(), 'par' );
+		$this->variation( $parent, 'IMG-PAR-A' );
+		$by = array_column( $this->search( 'IMG-' )->get_data(), 'image', 'sku' );
+		$this->assertStringEndsWith( '/2026/01/pic-100x100.jpg', $by['IMG-1'] );
+		$this->assertStringEndsWith( '/2026/01/plain-100x100.jpg', $by['IMG-2'] );
+		$this->assertSame( '', $by['IMG-3'] );
+		$this->assertStringEndsWith( '/2026/01/par-100x100.jpg', $by['IMG-PAR-A'] );
+	}
+
+	/**
+	 * Metadata without a usable size gives "".
+	 */
+	public function test_image_without_sizes_is_empty(): void {
+		$p   = $this->simple( 'NOSZ-1' );
+		$att = $this->feature( $p->get_id(), 'x', 'medium' );
+		$this->assertSame( '', $this->search( 'NOSZ-1' )->get_data()[0]['image'] );
+		update_post_meta( $att, '_wp_attachment_metadata', 'junk' );
+		$this->assertSame( '', $this->search( 'NOSZ-1' )->get_data()[0]['image'] );
+	}
+
+	/**
+	 * Offload and CDN plugins can change the host.
+	 */
+	public function test_image_goes_through_attachment_url_filter(): void {
+		$p = $this->simple( 'CDN-1' );
+		$this->feature( $p->get_id(), 'pic' );
+		add_filter( 'wp_get_attachment_url', static fn( $url ) => 'https://cdn.example.test/uploads/' . basename( $url ) );
+		$this->assertSame( 'https://cdn.example.test/uploads/pic-100x100.jpg', $this->search( 'CDN-1' )->get_data()[0]['image'] );
+	}
+
+	/**
+	 * Ten imaged results still cost one query.
+	 */
+	public function test_ten_images_one_query(): void {
+		global $wpdb;
+		for ( $i = 0; $i < 10; $i++ ) {
+			$p = $this->simple( 'TEN-' . $i );
+			$this->feature( $p->get_id(), 'ten' . $i );
+		}
+		\Performant\QuickOrder\Access::can_use();
+		$nonce  = wp_create_nonce( 'wp_rest' );
+		$before = $wpdb->num_queries;
+		$data   = $this->search( 'TEN-', $nonce )->get_data();
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+		$this->assertCount( 10, $data );
+		$this->assertNotSame( '', $data[9]['image'] );
 	}
 }

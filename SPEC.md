@@ -159,7 +159,7 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 - [ ] Given a refused line, then the cart's quantity for that product is equal before and after it.
 
 **F3 SKU search.** Code: `Rest\SkuSearch`, `Form\Suggest`.
-- [ ] Given the buyer types "AB-1", when the script asks `GET /performant-quick-order/v1/sku?q=AB-1`, then it returns at most 10 products whose SKU equals or starts with it, each with SKU, name and type, ordered by SKU.
+- [ ] Given the buyer types "AB-1", when the script asks `GET /performant-quick-order/v1/sku?q=AB-1`, then it returns at most 10 products whose SKU equals or starts with it, each with SKU, name, type, and the address of a small image or an empty string, ordered by SKU.
 - [ ] Given a product's ID or Global Unique ID typed exactly, then it is suggested first, with its SKU (v0.3); a product with no SKU is never suggested.
 - [ ] Given WooCommerce's "Hide out of stock items" is ticked (v0.3), then an out-of-stock product or variable parent is not suggested; an on-backorder one is. Unticked, all are suggested. No setting of our own.
 - [ ] Given a query of fewer than 2 characters, then it returns nothing and makes no query.
