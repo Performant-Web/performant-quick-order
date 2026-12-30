@@ -13,4 +13,4 @@
 
 **Then: v0.3** (banked, `priority:3`): the free-build features that SPEC §4 marks **later**: search by product ID and Global Unique ID, product images in results, the four extra label formats, an add row button, and excluding out-of-stock products. The planner files these issues after the SPEC PR merges.
 
-**Next:** feedback from the first users, then title search and saved lists (both need a decision on stored data first), then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
+**Next:** feedback from the first users. Title search is not planned for the free plugin (SPEC §7, decided #99). Saved lists come after that feedback, if users ask, with the stored data SPEC §7 sets out. Then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
