@@ -23,7 +23,7 @@ Yes. The form is a full-page submit, so the page is drawn again from the cart: t
 
 = Why does my CSV say "The file could not be read"? =
 
-A failed upload gives this message. File uploads may also be off on the host: when PHP's `file_uploads` setting is off, PHP does not receive the file, so the form may behave as if no file was chosen. This was not checked on a live site with the setting off. Ask your host to turn file uploads on.
+A failed upload gives this message. If the form shows no "Upload a CSV" field, file uploads are off on the host; ask your host to turn them on.
 
 Other messages about the file:
 
@@ -43,7 +43,7 @@ On My Account → Orders, as an "Order again" link on each completed or processi
 
 = 0.2.0 =
 * In development.
-* CSV upload: a file of up to 100 KB, ending in `.csv`, is read in memory and never saved. Its rows count with the rows and the paste box toward the 100-line limit.
+* CSV upload: a file of up to 100 KB, ending in `.csv`, is read in memory and never saved. Its rows count with the rows and the paste box toward the 100-line limit. When the host has PHP file uploads off, the form shows no file field; rows and the paste box still work.
 * "Order again" in My Account: on your own completed or processing orders, each line goes through WooCommerce's add to cart. Nothing is stored.
 * Variation list: suggestions for a variable product's SKU, and a "Choices:" hint under a refused variable product, without JavaScript.
 

@@ -88,6 +88,25 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assert_all_labelled( $xp );
 	}
 
+	public function test_no_file_field_when_host_file_uploads_are_off_and_the_rest_still_works() {
+		// PHP drops the file before WordPress runs when file_uploads is off, so the field would promise
+		// what cannot happen (SPEC §11). file_uploads is a system setting, so the test overrides the check.
+		$uploads_off = new class() extends Renderer {
+			protected static function file_uploads_on(): bool {
+				return false;
+			}
+		};
+
+		$xp = $this->xpath( $uploads_off::render() );
+
+		$this->assertSame( 0, $xp->query( '//input[@type="file"] | //*[contains(@class,"perfqo-csv")]' )->length );
+		$this->assertSame( 5, $xp->query( '//input[@name="perfqo_sku[]"]' )->length );
+		$this->assertSame( 1, $xp->query( '//textarea[@name="perfqo_paste"]' )->length );
+		$this->assertSame( 1, $xp->query( '//button[@name="perfqo_add"]' )->length );
+		$this->assertSame( 0, $xp->query( '//*[@role="alert"]' )->length, 'Nothing is said about the host setting' );
+		$this->assert_all_labelled( $xp );
+	}
+
 	public function test_login_message_has_no_csv_field() {
 		update_option( Access::OPTION, 'yes' );
 		$html = do_shortcode( '[perfqo_form]' );
