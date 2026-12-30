@@ -13,7 +13,7 @@ use WP_REST_Request;
 use WP_REST_Server;
 
 /**
- * GET performant-quick-order/v1/sku?q=: at most 10 orderable products whose SKU equals or starts with q.
+ * GET performant-quick-order/v1/sku?q=: at most 10 orderable products whose SKU equals or starts with q, or whose product ID or Global Unique ID is q.
  */
 final class SkuSearch {
 
@@ -81,7 +81,9 @@ final class SkuSearch {
 		}
 
 		global $wpdb;
-		// One read: SKU equals or prefixes q (WooCommerce's lookup table), published, simple, variable parent or variation,
+		// A product ID only when q is all digits; 0 matches no product.
+		$id = ctype_digit( $q ) ? (int) $q : 0;
+		// One read: SKU equals or prefixes q, or q is the product ID or Global Unique ID (WooCommerce's lookup table), published, simple, variable parent or variation,
 		// and not Hidden (both exclusion terms) on the product or the variation's parent.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
@@ -92,7 +94,7 @@ final class SkuSearch {
 				FROM {$wpdb->wc_product_meta_lookup} l
 				INNER JOIN {$wpdb->posts} p ON p.ID = l.product_id
 				INNER JOIN {$wpdb->posts} pp ON pp.ID = IF( p.post_type = 'product_variation', p.post_parent, p.ID )
-				WHERE ( l.sku = %s OR l.sku LIKE %s )
+				WHERE ( l.sku = %s OR l.sku LIKE %s OR l.product_id = %d OR l.global_unique_id = %s ) AND l.sku <> ''
 				AND p.post_status = 'publish' AND pp.post_status = 'publish'
 				AND ( p.post_type = 'product_variation' OR ( p.post_type = 'product' AND EXISTS (
 					SELECT 1 FROM {$wpdb->term_relationships} tr
@@ -103,9 +105,13 @@ final class SkuSearch {
 					INNER JOIN {$wpdb->term_taxonomy} vt ON vt.term_taxonomy_id = vr.term_taxonomy_id AND vt.taxonomy = 'product_visibility'
 					INNER JOIN {$wpdb->terms} vm ON vm.term_id = vt.term_id AND vm.slug IN ( 'exclude-from-catalog', 'exclude-from-search' )
 					WHERE vr.object_id = pp.ID ) < 2
-				ORDER BY l.sku ASC LIMIT %d",
+				ORDER BY ( l.product_id = %d OR l.global_unique_id = %s ) DESC, l.sku ASC LIMIT %d",
 				$q,
 				$wpdb->esc_like( $q ) . '%',
+				$id,
+				$q,
+				$id,
+				$q,
 				self::LIMIT
 			),
 			ARRAY_A
