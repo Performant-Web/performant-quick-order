@@ -1,4 +1,5 @@
 === Performant Quick Order for WooCommerce ===
+Contributors: performantweb
 Tags: quick order, bulk order, order form, sku, woocommerce
 Requires at least: 6.8
 Tested up to: 7.2
