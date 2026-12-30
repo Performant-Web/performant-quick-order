@@ -16,7 +16,7 @@ use Performant\QuickOrder\Access;
  * @phpstan-type FailedLine array{line: int, sku: string, raw_qty: string, text: string, hint: string}
  * @phpstan-type Result array{added: int, failed: list<FailedLine>, notice: ?string}
  */
-final class Renderer {
+class Renderer {
 
 	public const SHORTCODE = 'perfqo_form';
 
@@ -86,7 +86,7 @@ final class Renderer {
 			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
 			. self::rows( $failed, $prefix )
 			. self::paste_box( $prefix )
-			. self::file_field( $prefix )
+			. ( static::file_uploads_on() ? self::file_field( $prefix ) : '' )
 			. sprintf(
 				'<p class="perfqo-actions"><button type="submit" name="perfqo_add" value="1" class="button wp-element-button">%s</button></p>',
 				esc_html__( 'Add all to cart', 'performant-quick-order' )
@@ -211,6 +211,17 @@ final class Renderer {
 			esc_attr( $id ),
 			esc_html__( 'Upload a CSV', 'performant-quick-order' )
 		);
+	}
+
+	/**
+	 * Whether the host accepts file uploads (PHP's file_uploads). With it off PHP drops the file before
+	 * WordPress runs, so the field would promise what cannot happen; the form hides it instead (SPEC §11).
+	 * Read only: the setting is a system setting and cannot be changed at runtime.
+	 *
+	 * @return bool
+	 */
+	protected static function file_uploads_on(): bool {
+		return (bool) ini_get( 'file_uploads' );
 	}
 
 	/**
