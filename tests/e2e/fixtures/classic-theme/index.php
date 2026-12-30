@@ -12,7 +12,7 @@
 <?php wp_head(); ?>
 </head>
 <body <?php body_class(); ?>>
-<main>
+<main id="perfqo-classic-fixture">
 <?php
 while ( have_posts() ) :
 	the_post();
