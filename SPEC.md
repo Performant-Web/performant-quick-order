@@ -55,7 +55,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 
 **Our angle in one sentence:** a small, free quick order form that adds each line through WooCommerce's own add to cart, so stock and quantity rules hold, and tells the buyer exactly which lines failed and why.
 
-**Parity with the closest competitor's free version** (Bulk Order Form for WooCommerce, listing read 2026-12-25 through the research; the plugin was not installed and its free and paid split was not read, so §15 question 1 asks the developer to check the free build before the first release).
+**Parity with the closest competitor's free version** (Bulk Order Form for WooCommerce 3.8.1, the free build installed and read on 2026-12-30; its readme, shortcode and settings code were read, and §15 question 1 records the answer). Rows below the v0.2 ones are the free features the research's listing read missed.
 
 | Their free version | Ours (v0.1 / later / not doing) | Where |
 | --- | --- | --- |
@@ -69,6 +69,16 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | CSV upload | **v0.2**: a file of "SKU, quantity" lines, read in memory and never saved | F11 |
 | Reorder from a past order | **v0.2**: "Order again" on the customer's own orders in My Account | F12 |
 | Attribute search | **v0.2**: for a variable parent SKU, list its variation SKUs with their attribute values, so the buyer picks one | F13 |
+| Search by product ID, or by Global Unique ID | later: an ID or GUID lookup is indexed too; it joins title search in the later list | §7 |
+| Product images in the search results | later | §7 |
+| Four more label formats for a search result's product name | later; the free and paid split of these is open (§15 question 1) | §7 |
+| An "Add New Row" button | later: v0.1 has five fixed rows | §7 |
+| Exclude out-of-stock products from search | later | §7 |
+| Include hidden products in search | not doing: a hidden product is never suggested (F3) | F3 |
+| A price column, real-time totals, and a switch to hide prices | not doing (v1): prices and totals are the cart's (§7) | §7 |
+| Labels for the columns and button, the number of rows, and turning off the jQuery UI CSS | not doing (v1): one option only (§7); a theme can restyle the `perfqo-` classes | §7, §9 |
+| Include or exclude products, variations or categories; several forms, each with its own shortcode attributes | not doing (v1) | §7 |
+| The prepopulated template; an add to cart button on each row; a choice of cart or checkout after an add; custom success and failure messages | Pro candidate: the free build's settings page lists them as Pro | §4, §7 |
 
 ## 5. Search keywords
 
@@ -122,6 +132,7 @@ All free: no account, no card, no key.
 
 **Not doing (v1), and why:**
 - **Prices, totals or discounts on the form.** The cart shows them, and the plugin never sets a price (Must never 3).
+- **Pro candidates (Pro repo, not built).** The prepopulated template, a button on each row, a cart or checkout choice after an add, and custom messages (§4).
 - **A choice of attributes for a variable parent.** It is the hard part of this job; v0.1 refuses the line and names the variation SKUs' pattern in the message.
 - **Title search, CSV upload, attribute search.** Later.
 - **Saved lists and "order again" from a past order.** Later: they are a later feature of this plugin and are not in v0.1.
@@ -361,7 +372,7 @@ Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreads
 
 ## 15. Open questions
 
-1. The developer reads the free build of the closest competitor before the first release and corrects the parity table if it lists a free feature that is missing (§4).
+1. The developer reads the free build of the closest competitor before the first release and corrects the parity table if it lists a free feature that is missing (§4). **Answered (#100):** read on 2026-12-30 from `woocommerce-bulk-order-form` 3.8.1 (the stable tag, released 2026-12-17; its readme, shortcode handler and settings code). The free build has features the listing read did not show: search by product ID and Global Unique ID, product images in results, four more label formats, an add row button, a price column and totals, labels and row count, excluding out-of-stock products, lists and categories, and several shortcode forms. Each is now a row in §4: later, not doing (v1), or Pro candidate. Nothing was copied; the rows list features only. **Open for Mike:** the free readme lists the four label formats as free, but the settings page lists five label outputs as Pro; and the free code has an add to cart option per row that the settings page also lists as Pro. Both are marked as §4 says, and Mike decides the split.
 2. WooCommerce's `add_to_cart` returns false and stores the reason as a notice: the developer confirms how to capture that text per line on the current release and the one before it, without leaving notices on the next page.
 3. Whether a cart-fragments plugin refreshes the mini-cart after a full-page POST: the developer tests with the common ones and records the result in the readme.
 4. Whether `wc_product_meta_lookup` has a usable index for prefix search on the SKU column on both supported releases; if not, the developer says what index is needed before any query is written. **Answered (#65):** `wc_product_meta_lookup` has a `sku` index whose first column is `sku` (a 50-character prefix key) on WooCommerce 11.4.1, the dev image's release; `IndexTest` checks it on every WooCommerce in the CI matrix (10.7.1 and 11.3.2) as well, so no index is missing and none is added.
