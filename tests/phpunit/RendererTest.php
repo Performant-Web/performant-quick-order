@@ -9,6 +9,7 @@ namespace Performant\QuickOrder\Tests;
 
 use Performant\QuickOrder\Access;
 use Performant\QuickOrder\Form\Renderer;
+use Performant\QuickOrder\Lines\Parser;
 use WP_UnitTestCase;
 
 /**
@@ -33,6 +34,10 @@ class RendererTest extends WP_UnitTestCase {
 		libxml_use_internal_errors( true );
 		$dom->loadHTML( '<?xml encoding="utf-8"?><html><body>' . $html . '</body></html>' );
 		libxml_clear_errors();
+		// A browser keeps <template> content out of the document (and the form); libxml does not.
+		foreach ( iterator_to_array( $dom->getElementsByTagName( 'template' ) ) as $template ) {
+			$template->parentNode->removeChild( $template ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+		}
 		return new \DOMXPath( $dom );
 	}
 
@@ -121,6 +126,38 @@ class RendererTest extends WP_UnitTestCase {
 		$this->assert_all_labelled( $xp );
 	}
 
+	/**
+	 * F1: "Add a row" is printed hidden, for suggest.js to show, with the line limit and one empty
+	 * row to copy. The row's number is {n}; its labels are translated here.
+	 */
+	public function test_add_a_row_button_is_hidden_with_an_empty_row_template() {
+		$html = do_shortcode( '[perfqo_form]' );
+		$xp   = $this->xpath( $html );
+
+		$button = $xp->query( '//table[contains(@class,"perfqo-rows")]/following-sibling::*[1][self::button][@type="button"][@hidden][contains(@class,"button")]' );
+		$this->assertSame( 1, $button->length, 'The button sits right after the rows, hidden' );
+		$this->assertSame( 'Add a row', trim( $button->item( 0 )->textContent ) );
+		$this->assertSame( (string) Parser::max_lines(), $button->item( 0 )->getAttribute( 'data-perfqo-max-rows' ) );
+
+		$this->assertSame( 1, preg_match( '#<template class="perfqo-row-template">(.*?)</template>#s', $html, $m ) );
+		$this->assertSame( 1, substr_count( $m[1], '<tr' ) );
+		$this->assertMatchesRegularExpression( '#id="perfqo-\d+-sku-\{n\}"#', $m[1] );
+		$this->assertStringContainsString( '>SKU, line {n}</label>', $m[1] );
+		$this->assertStringContainsString( '>Quantity, line {n}</label>', $m[1] );
+		$this->assertStringContainsString( 'name="perfqo_qty[]" value="1"', $m[1] );
+		$this->assertStringContainsString( 'name="perfqo_sku[]" value=""', $m[1] );
+	}
+
+	public function test_add_a_row_follows_the_line_limit_filter() {
+		$limit = static fn() => 12;
+
+		add_filter( 'perfqo_max_lines', $limit );
+		$xp = $this->xpath( do_shortcode( '[perfqo_form]' ) );
+		remove_filter( 'perfqo_max_lines', $limit );
+
+		$this->assertSame( '12', $xp->query( '//button[contains(@class,"perfqo-add-row")]' )->item( 0 )->getAttribute( 'data-perfqo-max-rows' ) );
+	}
+
 	public function test_login_message_has_no_csv_field() {
 		update_option( Access::OPTION, 'yes' );
 		$html = do_shortcode( '[perfqo_form]' );
@@ -128,6 +165,8 @@ class RendererTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'perfqo-login', $html );
 		$this->assertStringNotContainsString( 'type="file"', $html );
+		$this->assertStringNotContainsString( 'Add a row', $html );
+		$this->assertStringNotContainsString( '<template', $html );
 		$this->assertStringNotContainsString( 'enctype', $html );
 	}
 

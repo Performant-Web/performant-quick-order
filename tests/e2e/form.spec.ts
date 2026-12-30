@@ -88,3 +88,48 @@ test.describe( 'SKU suggestions', () => {
 		await context.close();
 	} );
 } );
+
+// SPEC F1: "Add a row" adds an empty row, focused, and a SKU typed there is added with the rest.
+test.describe( 'Add a row', () => {
+	const stamp = Date.now();
+	const sku = `E2E-ROW-${ stamp }`;
+	const name = `Added row ${ stamp }`;
+	let pageLink = '';
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		await requestUtils.rest( {
+			method: 'POST',
+			path: '/wc/v3/products',
+			data: { name, sku, regular_price: '5', status: 'publish' },
+		} );
+		const created = await requestUtils.createPage( {
+			title: `Add a row ${ stamp }`,
+			content: '<!-- wp:shortcode -->[perfqo_form]<!-- /wp:shortcode -->',
+			status: 'publish',
+		} );
+		pageLink = created.link;
+	} );
+
+	test( 'a guest adds two rows and orders from the seventh', async ( { browser } ) => {
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const page = await context.newPage();
+		await page.goto( pageLink );
+
+		const add = page.getByRole( 'button', { name: 'Add a row' } );
+		await add.click();
+		await add.click();
+
+		await expect( page.locator( '.perfqo-rows tbody tr' ) ).toHaveCount( 7 );
+		const seventh = page.getByRole( 'combobox', { name: 'SKU, line 7' } );
+		await expect( seventh ).toBeFocused();
+		await seventh.fill( sku );
+		await page.getByLabel( 'Quantity, line 7' ).fill( '3' );
+		await page.getByRole( 'button', { name: 'Add all to cart' } ).click();
+
+		await expect( page.locator( '.perfqo-summary' ) ).toContainText( '1 line added' );
+		const cart = await ( await page.request.get( '/wp-json/wc/store/v1/cart' ) ).json();
+		const inCart = cart.items.map( ( item: { name: string; quantity: number } ) => [ item.name, item.quantity ] );
+		expect( inCart ).toEqual( [ [ name, 3 ] ] );
+		await context.close();
+	} );
+} );

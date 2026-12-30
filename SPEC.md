@@ -72,7 +72,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Search by product ID, or by Global Unique ID | **v0.3**: the suggestion route also finds an exact product ID or Global Unique ID (F3); the lookup is indexed | §7 |
 | Product images in the search results | **v0.3**: each suggestion shows the product's image, SKU and name in an accessible list (F3) | F3 |
 | Four more label formats for a search result's product name | later; the free and paid split of these is open (§15 question 1) | §7 |
-| An "Add New Row" button | later: v0.1 has five fixed rows | §7 |
+| An "Add New Row" button | **v0.3**: "Add a row" under the rows, up to the line limit; needs JavaScript (F1) | F1 |
 | Exclude out-of-stock products from search | v0.3: follows WooCommerce's "Hide out of stock items" setting (F3, F13) | §7 |
 | Include hidden products in search | not doing: a hidden product is never suggested (F3) | F3 |
 | A price column, real-time totals, and a switch to hide prices | not doing (v1): prices and totals are the cart's (§7) | §7 |
@@ -146,10 +146,11 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 
 **Words used below.** *A line*: one SKU and one quantity. *Added*: the product is in the cart after the call. *The form page*: any page with our shortcode or block.
 
-**F1 The form.** Code: `Form\Renderer`, `Blocks\Register`.
+**F1 The form.** Code: `Form\Renderer`, `Blocks\Register`; Add a row: `Form\Suggest`'s script.
 - [ ] Given a page with `[perfqo_form]` or the block, when it is shown, then it holds 5 empty line rows (SKU field, quantity field defaulting to 1), a paste box, and one "Add all to cart" button, and works without JavaScript.
 - [ ] Given the owner limits the form to logged-in customers and a guest opens the page, then the form is replaced by a "Log in to order" message with the login link, and a direct POST from a guest adds nothing.
 - [ ] Given a theme with a block theme or a classic theme, then both render the form (CI matrix).
+- [ ] Given JavaScript, when the buyer presses Add a row, then an empty row is added and focused, up to the line limit; without JavaScript there is no button (v0.3).
 
 **F2 Add all to cart.** Code: `Cart\Adder`, `Form\Handler`.
 - [ ] Given three valid lines, when the buyer presses the button, then each is added through WooCommerce's add to cart with its quantity, and a summary says "3 lines added" with a link to the cart.
@@ -252,7 +253,7 @@ v0.2 is done when every box below is ticked. The v0.1 flows above stay as they a
 | 6 | `Messages` | The line messages, filterable | WordPress |
 | 7 | `Form\Cacheless` | No-cache headers and `DONOTCACHEPAGE` on the form page | 4 |
 | 8 | `Rest\SkuSearch` | The suggestion route | 2 |
-| 9 | `Form\Suggest` | The small script for suggestions, loaded only on the form page | 8 |
+| 9 | `Form\Suggest` | The small script for suggestions and Add a row, loaded only on the form page | 8 |
 | 10 | `Blocks\Register` | Registers the block | 4 |
 | 11 | `Access` | Who may use the form (everyone, or logged-in customers) | 12 |
 | 12 | `Settings` | The one option | WordPress |

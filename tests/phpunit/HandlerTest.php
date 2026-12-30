@@ -114,6 +114,30 @@ class HandlerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Rows added with "Add a row" post like the first five (F1): seven rows add seven lines, in order.
+	 */
+	public function test_seven_rows_add_seven_lines_in_row_order() {
+		$skus = array();
+		$ids  = array();
+		for ( $n = 1; $n <= 7; $n++ ) {
+			$skus[] = 'HR-' . $n;
+			$ids[]  = $this->simple( 'HR-' . $n )->get_id();
+		}
+
+		$result = Handler::handle( $this->post( $skus, array( '1', '2', '3', '4', '5', '6', '7' ) ) );
+
+		$this->assertSame( 7, $result['added'] );
+		$this->assertSame( array(), $result['failed'] );
+		$in_cart = array_values(
+			array_map(
+				static fn( $item ) => array( $item['product_id'], $item['quantity'] ),
+				WC()->cart->get_cart()
+			)
+		);
+		$this->assertSame( array_map( null, $ids, range( 1, 7 ) ), $in_cart );
+	}
+
+	/**
 	 * An unknown SKU fails alone, with its line and SKU, and keeps what was typed.
 	 */
 	public function test_unknown_sku_fails_alone() {
