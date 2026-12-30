@@ -42,6 +42,19 @@ final class IndexTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The Global Unique ID search reads wc_product_meta_lookup.global_unique_id through an index.
+	 */
+	public function test_lookup_table_has_index_starting_with_global_unique_id(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . 'wc_product_meta_lookup';
+
+		$this->assertTrue(
+			$this->has_index_starting_with( $table, 'global_unique_id' ),
+			"No index on {$table} starts with the global_unique_id column."
+		);
+	}
+
+	/**
 	 * The variations of a parent are found by post_parent on the posts table.
 	 */
 	public function test_posts_table_has_index_starting_with_post_parent(): void {

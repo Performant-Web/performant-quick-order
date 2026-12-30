@@ -235,4 +235,81 @@ class SkuSearchTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $wpdb->num_queries - $before );
 		$this->assertSame( 400, $this->search( str_repeat( 'a', 101 ) )->get_status() );
 	}
+
+	/**
+	 * Set a product's Global Unique ID and save it.
+	 *
+	 * @param \WC_Product $p    Product.
+	 * @param string      $guid Global Unique ID.
+	 */
+	private function with_guid( \WC_Product $p, string $guid ): void {
+		$p->set_global_unique_id( $guid );
+		$p->save();
+	}
+
+	/**
+	 * An exact product ID is suggested first; prefix matches follow by SKU.
+	 */
+	public function test_product_id_matches_first(): void {
+		$target = $this->simple( 'ZZ-LAST' );
+		$id     = (string) $target->get_id();
+		$this->simple( $id . 'A' ); // A SKU that starts with the ID digits.
+		$this->simple( $id );       // A SKU equal to it.
+		$data = $this->search( $id )->get_data();
+		$this->assertSame( 'ZZ-LAST', $data[0]['sku'] );
+		$this->assertSame( array( 'ZZ-LAST', $id, $id . 'A' ), wp_list_pluck( $data, 'sku' ) );
+	}
+
+	/**
+	 * An exact Global Unique ID is suggested first.
+	 */
+	public function test_global_unique_id_matches_first(): void {
+		if ( ! method_exists( 'WC_Product', 'set_global_unique_id' ) ) {
+			$this->markTestSkipped( 'This WooCommerce has no Global Unique ID.' );
+		}
+		$this->simple( '0123-A' );
+		$this->with_guid( $this->simple( 'ZZ-GTIN' ), '0123456789012' );
+		$data = $this->search( '0123456789012' )->get_data();
+		$this->assertSame( array( 'ZZ-GTIN' ), wp_list_pluck( $data, 'sku' ) );
+		$this->assertSame( 'ZZ-GTIN', $this->search( '0123456789012' )->get_data()[0]['sku'] );
+	}
+
+	/**
+	 * A product with no SKU, a draft or a Hidden product is never returned by ID or Global Unique ID.
+	 */
+	public function test_id_match_respects_sku_and_visibility(): void {
+		$no_sku = $this->simple( '' );
+		$draft  = $this->simple( 'ID-DRAFT', array( 'status' => 'draft' ) );
+		$hidden = $this->simple( 'ID-HID', array( 'visibility' => 'hidden' ) );
+		foreach ( array( $no_sku, $draft, $hidden ) as $p ) {
+			$this->assertSame( array(), $this->search( (string) $p->get_id() )->get_data() );
+		}
+		if ( method_exists( 'WC_Product', 'set_global_unique_id' ) ) {
+			$this->with_guid( $hidden, '9990001112223' );
+			$this->assertSame( array(), $this->search( '9990001112223' )->get_data() );
+		}
+	}
+
+	/**
+	 * Only digits match by ID: "12x" is not product 12.
+	 */
+	public function test_non_digit_never_matches_by_id(): void {
+		$p = $this->simple( 'ND-1' );
+		$this->assertSame( array(), $this->search( $p->get_id() . 'x' )->get_data() );
+	}
+
+	/**
+	 * Still one query with an ID or a Global Unique ID.
+	 */
+	public function test_one_query_for_id_and_guid(): void {
+		global $wpdb;
+		$p = $this->simple( 'ONEID-1' );
+		\Performant\QuickOrder\Access::can_use();
+		$nonce = wp_create_nonce( 'wp_rest' );
+		foreach ( array( (string) $p->get_id(), '0123456789012' ) as $q ) {
+			$before = $wpdb->num_queries;
+			$this->search( $q, $nonce );
+			$this->assertSame( 1, $wpdb->num_queries - $before );
+		}
+	}
 }

@@ -40,7 +40,15 @@ The form page sends no-cache headers and DONOTCACHEPAGE, so page caches that res
 
 On My Account → Orders, as an "Order again" link on each completed or processing order, and on that order's page in My Account, as an "Order again" button. It does not appear on the thank-you page, in admin screens or in emails. The My Account page is the classic shortcode page; a block-based My Account page was not tested. If an order cannot be ordered again, the message is "You cannot order this again".
 
+= Can buyers search by product ID or barcode? =
+
+Yes. Typing a product's ID or its Global Unique ID (GTIN, UPC, EAN or ISBN) exactly in a row suggests that product first, and picking it fills the row with its SKU. Only products with a SKU are suggested, and the row still adds by SKU.
+
 == Changelog ==
+
+= 0.3.0 =
+* In development.
+* SKU suggestions also find a product by its exact ID or Global Unique ID.
 
 = 0.2.0 =
 * In development.
