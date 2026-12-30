@@ -94,8 +94,10 @@ test.describe( 'Form page behind a page cache', () => {
 	} );
 
 	// SPEC §15 q7, #97: a multipart POST (the "Upload a CSV" field) on the form page behind the same cache.
-	// The POST is never cached (the fixture ignores non-GET), and the form page is a miss before and after.
-	test( 'a logged-in CSV upload on the form page reaches the cart, and the page is still not cached', async ( { browser } ) => {
+	// The POST is never cached (the fixture ignores non-GET). The misses below are what we saw, not proof of our
+	// marker: WooCommerce also defines DONOTCACHEPAGE for a visitor with a session, so Form\Cacheless is guarded
+	// by CachelessTest, not by this test.
+	test( 'a logged-in CSV upload on the form page reaches the cart behind the test cache', async ( { browser } ) => {
 		const a = await signedInPage( browser, logins[ 0 ] );
 		const firstA = await a.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
 		expect( firstA?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );

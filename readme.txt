@@ -33,7 +33,7 @@ Other messages about the file:
 
 = Does the CSV upload work with page caching? =
 
-The form page sends no-cache headers and DONOTCACHEPAGE, so page caches that respect them should not store it. A logged-in customer's CSV upload on the form page was tested behind a test page cache that follows the common rules and also caches logged-in requests: the lines reached the cart, and the form page was not served from the cache. Named cache plugins were not installed on the test site, so they were not tested.
+The form page sends no-cache headers and DONOTCACHEPAGE, so page caches that respect them should not store it. A logged-in customer's CSV upload on the form page was tested with a test page cache switched on: the lines reached the cart. Named cache plugins were not installed on the test site, so they were not tested, and neither were host upload limits.
 
 = Where does "Order again" appear? =
 
