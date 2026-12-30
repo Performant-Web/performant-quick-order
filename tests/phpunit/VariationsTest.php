@@ -296,4 +296,54 @@ class VariationsTest extends WP_UnitTestCase {
 		Variations::of_parent( $p->get_id(), 50 );
 		$this->assertSame( 1, $wpdb->num_queries - $before );
 	}
+
+	/**
+	 * WooCommerce's "Hide out of stock items" ticked: out-of-stock variations are not listed and not counted as
+	 * unorderable, the no-JavaScript reader follows the same rule, and it stays one query. Unticked: listed as before.
+	 */
+	public function test_hides_out_of_stock_variations_when_store_hides_them(): void {
+		global $wpdb;
+		$p = $this->parent( 'HV-1' );
+		$this->variation( $p->get_id(), 'HV-1-IN', array( 'order' => 1 ) );
+		$this->variation(
+			$p->get_id(),
+			'HV-1-OUT',
+			array(
+				'order' => 2,
+				'stock' => 'outofstock',
+			)
+		);
+		$this->variation(
+			$p->get_id(),
+			'',
+			array(
+				'order' => 3,
+				'stock' => 'outofstock',
+			)
+		);
+		$this->variation(
+			$p->get_id(),
+			'HV-1-BACK',
+			array(
+				'order' => 4,
+				'stock' => 'onbackorder',
+			)
+		);
+
+		update_option( 'woocommerce_hide_out_of_stock_items', 'yes' );
+		$data = $this->get( 'HV-1' )->get_data();
+		$this->assertSame( array( 'HV-1-IN', 'HV-1-BACK' ), wp_list_pluck( $data['variations'], 'sku' ) );
+		$this->assertSame( 0, $data['unorderable'] );
+
+		$before = $wpdb->num_queries;
+		$hint   = Variations::of_parent( $p->get_id(), 50 );
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+		$this->assertSame( array( 'HV-1-IN', 'HV-1-BACK' ), wp_list_pluck( $hint['variations'], 'sku' ) );
+
+		update_option( 'woocommerce_hide_out_of_stock_items', 'no' );
+		$data = $this->get( 'HV-1' )->get_data();
+		$this->assertSame( array( 'HV-1-IN', 'HV-1-OUT', 'HV-1-BACK' ), wp_list_pluck( $data['variations'], 'sku' ) );
+		$this->assertSame( 'outofstock', $data['variations'][1]['stock_status'] );
+		$this->assertSame( 1, $data['unorderable'] );
+	}
 }

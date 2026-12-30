@@ -132,6 +132,8 @@ final class Variations {
 	 */
 	public static function of_parent( int $parent_id, int $limit ): array {
 		global $wpdb;
+		// Out-of-stock variations are left out of the list and the count when the store hides them (SkuSearch::shows_out_of_stock).
+		$show = SkuSearch::shows_out_of_stock() ? 1 : 0;
 		// "Orderable" (a SKU, a price, no empty "Any" attribute) is written out twice, once per alias set.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
@@ -142,6 +144,7 @@ final class Variations {
 						LEFT JOIN {$wpdb->wc_product_meta_lookup} lv ON lv.product_id = v.ID
 						LEFT JOIN {$wpdb->postmeta} prv ON prv.post_id = v.ID AND prv.meta_key = '_price'
 						WHERE v.post_parent = %d AND v.post_type = 'product_variation' AND v.post_status = 'publish'
+						AND ( %d = 1 OR lv.stock_status IS NULL OR lv.stock_status <> 'outofstock' )
 						AND NOT ( lv.sku IS NOT NULL AND lv.sku <> '' AND prv.meta_value IS NOT NULL AND prv.meta_value <> ''
 					AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} em WHERE em.post_id = v.ID
 						AND LEFT( em.meta_key, 10 ) = 'attribute_' AND em.meta_value = '' ) ) ) AS unorderable,
@@ -154,13 +157,16 @@ final class Variations {
 				LEFT JOIN ( {$wpdb->term_taxonomy} tt INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id )
 					ON tt.taxonomy = SUBSTRING( am.meta_key, 11 ) AND t.slug = am.meta_value
 				WHERE p.post_parent = %d AND p.post_type = 'product_variation' AND p.post_status = 'publish'
+				AND ( %d = 1 OR l.stock_status IS NULL OR l.stock_status <> 'outofstock' )
 				GROUP BY p.ID
 				ORDER BY is_ok DESC, p.menu_order ASC, p.ID ASC
 				LIMIT %d",
 				$parent_id,
+				$show,
 				$parent_id,
 				self::ROW_SEP,
 				$parent_id,
+				$show,
 				$limit + 1
 			),
 			ARRAY_A

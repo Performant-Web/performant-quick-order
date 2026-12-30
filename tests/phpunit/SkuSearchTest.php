@@ -312,4 +312,35 @@ class SkuSearchTest extends WP_UnitTestCase {
 			$this->assertSame( 1, $wpdb->num_queries - $before );
 		}
 	}
+
+	/**
+	 * WooCommerce's "Hide out of stock items" ticked: out-of-stock products and parents are not suggested,
+	 * on-backorder ones are. Unticked: all of them are suggested. One query either way.
+	 */
+	public function test_hides_out_of_stock_when_store_hides_them(): void {
+		global $wpdb;
+		$out = $this->simple( 'HS-OUT' );
+		$out->set_stock_status( 'outofstock' );
+		$out->save();
+		$back = $this->simple( 'HS-BACK' );
+		$back->set_stock_status( 'onbackorder' );
+		$back->save();
+		$this->simple( 'HS-IN' );
+		$parent = $this->variable( 'HS-PAR' );
+		$this->variation( $parent, 'HS-PAR-A' );
+		$wpdb->update( $wpdb->wc_product_meta_lookup, array( 'stock_status' => 'outofstock' ), array( 'product_id' => $parent->get_id() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		update_option( 'woocommerce_hide_out_of_stock_items', 'yes' );
+		\Performant\QuickOrder\Access::can_use(); // Primes the setting's option cache; the search itself is what is counted.
+		$nonce  = wp_create_nonce( 'wp_rest' );
+		$before = $wpdb->num_queries;
+		$this->assertSame( array( 'HS-BACK', 'HS-IN', 'HS-PAR-A' ), wp_list_pluck( $this->search( 'HS-', $nonce )->get_data(), 'sku' ) );
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+
+		update_option( 'woocommerce_hide_out_of_stock_items', 'no' );
+		$this->assertSame(
+			array( 'HS-BACK', 'HS-IN', 'HS-OUT', 'HS-PAR', 'HS-PAR-A' ),
+			wp_list_pluck( $this->search( 'HS-' )->get_data(), 'sku' )
+		);
+	}
 }
