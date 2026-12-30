@@ -36,7 +36,9 @@ test.describe( 'Quick Order under a classic theme', () => {
 	} );
 
 	test.afterAll( () => {
-		testsCli( `wp theme activate ${ previousTheme } && rm -rf wp-content/themes/${ THEME }` );
+		// Activating a theme makes WordPress save `theme_mods_<slug>`; with our prefix in the slug it would
+		// trip the lifecycle spec's leftover scan (QUALITY §3.1), so it goes too.
+		testsCli( `wp theme activate ${ previousTheme } && rm -rf wp-content/themes/${ THEME } && wp option delete theme_mods_${ THEME }` );
 		expect( wpCli( 'option get stylesheet' ).trim() ).toBe( previousTheme );
 	} );
 
