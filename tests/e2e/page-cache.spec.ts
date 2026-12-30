@@ -93,6 +93,45 @@ test.describe( 'Form page behind a page cache', () => {
 		await b.context.close();
 	} );
 
+	// SPEC §15 q7, #97: a multipart POST (the "Upload a CSV" field) on the form page behind the same cache.
+	// The POST is never cached (the fixture ignores non-GET). The misses below are what we saw, not proof of our
+	// marker: WooCommerce also defines DONOTCACHEPAGE for a visitor with a session, so Form\Cacheless is guarded
+	// by CachelessTest, not by this test.
+	test( 'a logged-in CSV upload on the form page reaches the cart behind the test cache', async ( { browser } ) => {
+		const a = await signedInPage( browser, logins[ 0 ] );
+		const firstA = await a.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		expect( firstA?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+
+		await a.page.getByLabel( 'Upload a CSV' ).setInputFiles( {
+			name: 'lines.csv',
+			mimeType: 'text/csv',
+			buffer: Buffer.from( `sku,quantity\n${ sku },2\n` ),
+		} );
+		await a.page.getByRole( 'button', { name: 'Add all to cart' } ).click();
+		await expect( a.page.locator( '.perfqo-summary' ) ).toContainText( '1 line added' );
+
+		// The fixture caches a GET by its URI, so a cart read without a query string can be served another
+		// visitor's stored copy. The query string makes the request a miss and reads this customer's cart.
+		const cart = await ( await a.page.request.get( '/wp-json/wc/store/v1/cart?cart=1' ) ).json();
+		const inCart = cart.items.map( ( item: { name: string; quantity: number } ) => [ item.name, item.quantity ] );
+		expect( inCart ).toContainEqual( [ name, 2 ] );
+
+		// Another customer loads the form page after the upload: a miss, with their own nonce.
+		const b = await signedInPage( browser, logins[ 1 ] );
+		const responseB = await b.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		expect( responseB?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		const nonceB = await b.page.locator( 'input[name="perfqo_nonce"]' ).inputValue();
+
+		// Customer A's form page again: still a miss, and not the other customer's page.
+		const againA = await a.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		expect( againA?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		const nonceAgain = await a.page.locator( 'input[name="perfqo_nonce"]' ).inputValue();
+		expect( nonceAgain ).not.toBe( nonceB );
+
+		await a.context.close();
+		await b.context.close();
+	} );
+
 	test( 'a page without the form is cached, so the cache is really on', async ( { browser } ) => {
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const page = await context.newPage();
