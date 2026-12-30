@@ -100,7 +100,7 @@ test.describe( 'Form page behind a page cache', () => {
 	test( 'a logged-in CSV upload on the form page reaches the cart behind the test cache', async ( { browser } ) => {
 		const a = await signedInPage( browser, logins[ 0 ] );
 		const firstA = await a.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
-		expect( firstA?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		expect( firstA?.headers()[ 'x-perfqo-cache' ], 'observed: the first load was a miss' ).toBe( 'miss' );
 
 		await a.page.getByLabel( 'Upload a CSV' ).setInputFiles( {
 			name: 'lines.csv',
@@ -119,17 +119,33 @@ test.describe( 'Form page behind a page cache', () => {
 		// Another customer loads the form page after the upload: a miss, with their own nonce.
 		const b = await signedInPage( browser, logins[ 1 ] );
 		const responseB = await b.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
-		expect( responseB?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		expect( responseB?.headers()[ 'x-perfqo-cache' ], 'observed: B\'s load after the upload was a miss' ).toBe( 'miss' );
 		const nonceB = await b.page.locator( 'input[name="perfqo_nonce"]' ).inputValue();
 
 		// Customer A's form page again: still a miss, and not the other customer's page.
 		const againA = await a.page.goto( formLink, { waitUntil: 'domcontentloaded' } );
-		expect( againA?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		expect( againA?.headers()[ 'x-perfqo-cache' ], 'observed: A\'s second load was a miss' ).toBe( 'miss' );
 		const nonceAgain = await a.page.locator( 'input[name="perfqo_nonce"]' ).inputValue();
 		expect( nonceAgain ).not.toBe( nonceB );
 
 		await a.context.close();
 		await b.context.close();
+	} );
+
+	// SPEC F9, #104: a guest with no WooCommerce session and no login. Only Form\Cacheless can keep this
+	// page out of the cache here, so this test is the guard for that marker. It must fail with the marker off.
+	test( 'a fresh guest with no session gets the form page as a miss, each time, with a nonce', async ( { browser } ) => {
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const page = await context.newPage();
+
+		const first = await page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		expect( first?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+
+		const second = await page.goto( formLink, { waitUntil: 'domcontentloaded' } );
+		expect( second?.headers()[ 'x-perfqo-cache' ] ).toBe( 'miss' );
+		await expect( page.locator( 'input[name="perfqo_nonce"]' ) ).toHaveCount( 1 );
+
+		await context.close();
 	} );
 
 	test( 'a page without the form is cached, so the cache is really on', async ( { browser } ) => {
