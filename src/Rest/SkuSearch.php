@@ -105,11 +105,13 @@ final class SkuSearch {
 					INNER JOIN {$wpdb->term_taxonomy} vt ON vt.term_taxonomy_id = vr.term_taxonomy_id AND vt.taxonomy = 'product_visibility'
 					INNER JOIN {$wpdb->terms} vm ON vm.term_id = vt.term_id AND vm.slug IN ( 'exclude-from-catalog', 'exclude-from-search' )
 					WHERE vr.object_id = pp.ID ) < 2
+				AND ( %d = 1 OR l.stock_status IS NULL OR l.stock_status <> 'outofstock' )
 				ORDER BY ( l.product_id = %d OR l.global_unique_id = %s ) DESC, l.sku ASC LIMIT %d",
 				$q,
 				$wpdb->esc_like( $q ) . '%',
 				$id,
 				$q,
+				self::shows_out_of_stock() ? 1 : 0,
 				$id,
 				$q,
 				self::LIMIT
@@ -126,6 +128,14 @@ final class SkuSearch {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether out-of-stock products are suggested. The store's own catalog setting decides (SPEC §4, "Exclude out-of-stock
+	 * products from search"): WooCommerce's "Hide out of stock items" ticked means they are left out. No setting of ours.
+	 */
+	public static function shows_out_of_stock(): bool {
+		return 'yes' !== get_option( 'woocommerce_hide_out_of_stock_items', 'no' );
 	}
 
 	/**

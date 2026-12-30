@@ -73,7 +73,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Product images in the search results | later | §7 |
 | Four more label formats for a search result's product name | later; the free and paid split of these is open (§15 question 1) | §7 |
 | An "Add New Row" button | later: v0.1 has five fixed rows | §7 |
-| Exclude out-of-stock products from search | later | §7 |
+| Exclude out-of-stock products from search | v0.3: follows WooCommerce's "Hide out of stock items" setting (F3, F13) | §7 |
 | Include hidden products in search | not doing: a hidden product is never suggested (F3) | F3 |
 | A price column, real-time totals, and a switch to hide prices | not doing (v1): prices and totals are the cart's (§7) | §7 |
 | Labels for the columns and button, the number of rows, and turning off the jQuery UI CSS | not doing (v1): one option only (§7); a theme can restyle the `perfqo-` classes | §7, §9 |
@@ -161,6 +161,7 @@ Code under `src/`, namespace `Performant\QuickOrder`. v0.1 is done when every bo
 **F3 SKU search.** Code: `Rest\SkuSearch`, `Form\Suggest`.
 - [ ] Given the buyer types "AB-1", when the script asks `GET /performant-quick-order/v1/sku?q=AB-1`, then it returns at most 10 products whose SKU equals or starts with it, each with SKU, name and type, ordered by SKU.
 - [ ] Given a product's ID or Global Unique ID typed exactly, then it is suggested first, with its SKU (v0.3); a product with no SKU is never suggested.
+- [ ] Given WooCommerce's "Hide out of stock items" is ticked (v0.3), then an out-of-stock product or variable parent is not suggested; an on-backorder one is. Unticked, all are suggested. No setting of our own.
 - [ ] Given a query of fewer than 2 characters, then it returns nothing and makes no query.
 - [ ] Given a catalog of 50,000 products, then the lookup uses the SKU column of `wc_product_meta_lookup` and stays within §10.
 - [ ] Given a draft, private or hidden product, then it is never suggested; and given a request without a valid nonce or, when limited, a login, then it is refused with 403.
@@ -231,6 +232,7 @@ v0.2 is done when every box below is ticked. The v0.1 flows above stay as they a
 - [ ] Given the buyer picks a variable parent in the suggestions, when the script asks `GET /performant-quick-order/v1/variations?sku=AB-1`, then it returns up to 50 published, purchasable variations of that parent (`perfqo_max_variations`, hard cap 100), each with its SKU, its attribute values as text and its stock status, ordered by menu order; picking one fills the row's SKU. Nothing is ever chosen for the buyer.
 - [ ] Given a SKU that is not an exact match for a published, visible variable parent, or a query under 2 characters, then it returns an empty list and the picker says "No choices for this SKU".
 - [ ] Given variations with no SKU of their own, then they are left out and the picker says how many "cannot be ordered here".
+- [ ] Given WooCommerce's "Hide out of stock items" is ticked (v0.3), then out-of-stock variations are left out and are not counted as "cannot be ordered here"; unticked, they are listed with "Out of stock".
 - [ ] Given more variations than the limit, then the first ones show and the picker says "Showing the first 50".
 - [ ] Given a request without a valid nonce or, when limited, a login, then it is refused with 403.
 - [ ] Given JavaScript is off and a line holds a variable parent SKU, then the F5 message is unchanged and under it a list of up to 10 variation SKUs with their attribute values is shown (message code `variation_hint`, filterable through `perfqo_message`).

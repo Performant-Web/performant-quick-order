@@ -44,11 +44,16 @@ On My Account → Orders, as an "Order again" link on each completed or processi
 
 Yes. Typing a product's ID or its Global Unique ID (GTIN, UPC, EAN or ISBN) exactly in a row suggests that product first, and picking it fills the row with its SKU. Only products with a SKU are suggested, and the row still adds by SKU.
 
+= Are out-of-stock products suggested? =
+
+Only when WooCommerce allows it. If WooCommerce → Settings → Products → Inventory has "Hide out of stock items from the catalog" ticked, out-of-stock products are left out of the SKU suggestions and of a variable product's variation list. When it is not ticked, they are shown as before. The plugin has no setting of its own for this. Adding still goes through WooCommerce: a typed out-of-stock SKU is refused by WooCommerce.
+
 == Changelog ==
 
 = 0.3.0 =
 * In development.
 * SKU suggestions also find a product by its exact ID or Global Unique ID.
+* Out-of-stock products and variations are left out of suggestions and the variation list when WooCommerce's "Hide out of stock items" setting is ticked.
 
 = 0.2.0 =
 * In development.
