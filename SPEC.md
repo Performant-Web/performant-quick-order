@@ -64,7 +64,7 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Paste a list | v0.1: lines of "SKU, quantity" | F4 |
 | Variable products | v0.1: a variation SKU adds that variation; a parent SKU is refused on its line | F5 |
 | Shortcode | v0.1, and a block | F1 |
-| Search by product title | later: a title search over a large catalog needs a fast index; SKU lookup is the indexed path | §7 |
+| Search by product title | not in the free plugin for now (decided #99): a `LIKE` search over titles cannot meet the §10 suggestion budget on 50,000 products, and an index is stored data; SKU lookup is the indexed path. Revisit only if users ask | §7 |
 | CSV upload, attribute search, reorder from a past order, saved lists | later or not in v0.1 | §7 |
 | CSV upload | **v0.2**: a file of "SKU, quantity" lines, read in memory and never saved | F11 |
 | Reorder from a past order | **v0.2**: "Order again" on the customer's own orders in My Account | F12 |
@@ -126,7 +126,7 @@ On top of STANDARDS §1. Checked against §4: the other plugins in §4 add produ
 | "Order again" on a customer's own past orders in My Account, through the same add to cart | **v0.2** (F12) |
 | For a variable parent SKU, list its variation SKUs and attribute values (suggestion list, and under the refusal without JavaScript) | **v0.2** (F13) |
 
-Still later, and not part of v0.2: title search (needs an index we would have to store) and saved lists (new stored data). They stay in the "Not doing (v1)" list below until decided.
+Decided in #99, not part of v0.2. **Title search** is not in the free plugin for now: it would need a stored index kept in sync on every product save, and a `LIKE` search cannot meet §10. Revisit only if users ask. **Saved lists** come after first-user feedback, if users ask: one user meta per customer (`perfqo_lists`, at most 10 lists of at most 100 lines, SKU and quantity only), logged-in customers only, with a WordPress privacy exporter and eraser for that meta, removed on uninstall on every site. Building them changes Must never 4, §13 and the matching AGENTS.md line, so that PR waits for Mike's approval. Until then both stay in the "Not doing (v1)" list below.
 
 All free: no account, no card, no key.
 
@@ -135,7 +135,7 @@ All free: no account, no card, no key.
 - **Pro candidates (Pro repo, not built).** The prepopulated template, a button on each row, a cart or checkout choice after an add, and custom messages (§4).
 - **A choice of attributes for a variable parent.** It is the hard part of this job; v0.1 refuses the line and names the variation SKUs' pattern in the message.
 - **Title search, CSV upload, attribute search.** Later.
-- **Saved lists and "order again" from a past order.** Later: they are a later feature of this plugin and are not in v0.1.
+- **Saved lists and "order again" from a past order.** "Order again" is v0.2 (F12). Saved lists are later, after first-user feedback, if users ask (§7, #99).
 - **A settings page.** One option, on WooCommerce → Settings → Products (§9).
 
 ## 8. User flows and acceptance criteria
