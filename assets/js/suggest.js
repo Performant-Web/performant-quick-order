@@ -1,9 +1,8 @@
-/** SKU suggestions (SPEC F3): a combobox of image, SKU and name. */
+/** Suggestions (F3) and Add a row (F1); loaded in the footer. */
 ( () => {
 	const add = ( p, tag, s ) => {
-		const e = document.createElement( tag );
-		e.textContent = s || '';
-		p.appendChild( e );
+		const e = p.appendChild( document.createElement( tag ) );
+		e.textContent = s;
 		return e;
 	};
 	const set = ( e, a ) =>
@@ -12,27 +11,38 @@
 	function setup( f ) {
 		const d = f.dataset;
 		const live = add( f, 'div' );
-		live.setAttribute( 'aria-live', 'polite' );
-		live.style.cssText =
-			'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
-		f.querySelectorAll( '[name="perfqo_sku[]"]' ).forEach( ( i ) =>
-			watch( i, d, ( n ) => {
-				live.textContent = d.perfqoTextFound.replace( '%d', n );
-			} )
+		const b = f.querySelector( '.perfqo-add-row' );
+		const tb = f.querySelector( 'tbody' );
+		const t = b.nextSibling.innerHTML;
+		const more = () =>
+			( b.hidden = tb.rows.length >= b.dataset.perfqoMaxRows );
+		set( live, { 'aria-live': 'polite', class: 'screen-reader-text' } );
+		tb.querySelectorAll( '[type=text]' ).forEach( ( i ) =>
+			watch( i, d, live )
 		);
+		more();
+		b.onclick = () => {
+			tb.insertAdjacentHTML(
+				'beforeend',
+				t.replaceAll( '{n}', tb.rows.length + 1 )
+			);
+			const i = tb.lastChild.querySelector( 'input' );
+			watch( i, d, live );
+			i.focus();
+			more();
+		};
 	}
 
-	function watch( i, d, say ) {
+	function watch( i, d, live ) {
 		const id = i.id + '-box';
 		const ul = document.createElement( 'ul' );
 		let items = [];
 		let act = -1;
 		let timer;
 		let ctl;
-		ul.id = id;
-		ul.setAttribute( 'role', 'listbox' );
+		set( ul, { id, role: 'listbox' } );
 		ul.style.cssText =
-			'position:absolute;inset-inline-start:0;z-index:9;margin:0;padding:0;list-style:none;background:Canvas;color:CanvasText;border:1px solid;max-height:20em;overflow-y:auto;width:max-content;max-width:90vw';
+			'position:absolute;z-index:9;margin:0;padding:0;list-style:none;background:Canvas;color:CanvasText;border:1px solid;max-height:20em;overflow:auto;width:max-content;max-width:90vw';
 		i.parentNode.style.position = 'relative';
 		i.after( ul );
 		set( i, {
@@ -46,7 +56,7 @@
 			ul.textContent = '';
 			items = [];
 			act = -1;
-			i.setAttribute( 'aria-expanded', 'false' );
+			i.setAttribute( 'aria-expanded', false );
 			i.removeAttribute( 'aria-activedescendant' );
 		}
 		close();
@@ -61,7 +71,7 @@
 		function show( list ) {
 			close();
 			items = list.slice( 0, 10 );
-			say( items.length );
+			live.textContent = d.perfqoTextFound.replace( '%d', items.length );
 			items.forEach( ( x, j ) => {
 				const li = add( ul, 'li' );
 				set( li, { id: id + j, role: 'option' } );
@@ -71,8 +81,6 @@
 				p.style.cssText = 'flex:none;width:32px;height:32px';
 				if ( x.image ) {
 					p.alt = '';
-					p.width = p.height = 32;
-					p.loading = 'lazy';
 					p.src = x.image;
 				}
 				add( li, 'span', x.sku + ' — ' + x.name );
@@ -85,12 +93,10 @@
 
 		function stop() {
 			clearTimeout( timer );
-			if ( ctl ) {
-				ctl.abort();
-			}
+			ctl?.abort();
 		}
 
-		i.addEventListener( 'input', () => {
+		i.oninput = () => {
 			const q = i.value.trim();
 			stop();
 			delete i.dataset.perfqoType;
@@ -109,9 +115,9 @@
 					.then( show )
 					.catch( () => c.signal.aborted || close() );
 			}, 250 );
-		} );
+		};
 
-		i.addEventListener( 'keydown', ( e ) => {
+		i.onkeydown = ( e ) => {
 			const k = { ArrowDown: 1, ArrowUp: -1 }[ e.key ];
 			const n = items.length;
 			if ( ! n ) {
@@ -134,19 +140,13 @@
 			}
 			e.preventDefault();
 			close();
-		} );
+		};
 
-		i.addEventListener( 'blur', () => {
+		i.onblur = () => {
 			stop();
 			close();
-		} );
+		};
 	}
 
-	const init = () =>
-		document.querySelectorAll( 'form[data-perfqo-rest]' ).forEach( setup );
-	if ( document.readyState === 'loading' ) {
-		document.addEventListener( 'DOMContentLoaded', init );
-	} else {
-		init();
-	}
+	document.querySelectorAll( '.perfqo-form' ).forEach( setup );
 } )();

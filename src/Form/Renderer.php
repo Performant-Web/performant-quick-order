@@ -8,6 +8,7 @@
 namespace Performant\QuickOrder\Form;
 
 use Performant\QuickOrder\Access;
+use Performant\QuickOrder\Lines\Parser;
 
 /**
  * The [perfqo_form] shortcode: rows, paste box, button, and the result of the last submit
@@ -24,6 +25,12 @@ class Renderer {
 	 * Empty rows the form shows, and the least it tops failed lines up to.
 	 */
 	private const ROWS = 5;
+
+	/**
+	 * The row number the template row is printed with, then swapped for {n}: the labels' number is
+	 * formatted by translated strings, so it goes in as a number, not as the placeholder.
+	 */
+	private const TEMPLATE_N = 987654321;
 
 	/**
 	 * Forms rendered in this request, so each form's ids are unique on the page.
@@ -85,6 +92,7 @@ class Renderer {
 			. '<form method="post" enctype="multipart/form-data" class="perfqo-form"' . Suggest::form_attributes() . VariationPicker::form_attributes() . '>'
 			. wp_nonce_field( 'perfqo_add', 'perfqo_nonce', true, false )
 			. self::rows( $failed, $prefix )
+			. self::add_row( $prefix )
 			. self::paste_box( $prefix )
 			. ( static::file_uploads_on() ? self::file_field( $prefix ) : '' )
 			. sprintf(
@@ -153,6 +161,23 @@ class Renderer {
 			esc_html__( 'SKU', 'performant-quick-order' ),
 			esc_html__( 'Quantity', 'performant-quick-order' ),
 			$rows
+		);
+	}
+
+	/**
+	 * The "Add a row" button and the empty row it copies (F1). Hidden until suggest.js shows it, so
+	 * without JavaScript the form is unchanged. The script puts the row number in place of {n}; the
+	 * labels stay translated here. The rows may grow to the line limit, which the server still checks.
+	 *
+	 * @param string $prefix Id prefix for this form.
+	 * @return string
+	 */
+	private static function add_row( string $prefix ): string {
+		return sprintf(
+			'<button type="button" class="button wp-element-button perfqo-add-row" data-perfqo-max-rows="%d" hidden>%s</button><template class="perfqo-row-template">%s</template>',
+			Parser::max_lines(),
+			esc_html__( 'Add a row', 'performant-quick-order' ),
+			str_replace( (string) self::TEMPLATE_N, '{n}', self::row( self::TEMPLATE_N, null, $prefix ) )
 		);
 	}
 

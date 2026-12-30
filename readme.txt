@@ -58,6 +58,7 @@ Only when WooCommerce allows it. If WooCommerce → Settings → Products → In
 * In development.
 * SKU suggestions show each product's image, SKU and name in a list that works by keyboard and screen reader, in place of the browser's plain list.
 * SKU suggestions also find a product by its exact ID or Global Unique ID.
+* An "Add a row" button under the form's rows adds an empty row, up to the line limit. Without JavaScript the form keeps its five rows and paste box.
 * Out-of-stock products and variations are left out of suggestions and the variation list when WooCommerce's "Hide out of stock items" setting is ticked.
 
 = 0.2.0 =
