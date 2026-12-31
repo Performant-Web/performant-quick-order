@@ -119,12 +119,14 @@ class SkuSearchTest extends WP_UnitTestCase {
 					'name'  => 'Item AB-1',
 					'type'  => 'variable',
 					'image' => '',
+					'label' => 'AB-1 — Item AB-1',
 				),
 				array(
 					'sku'   => 'AB-1-BL',
 					'name'  => 'Item AB-1', // A variation takes its parent's title.
 					'type'  => 'variation',
 					'image' => '',
+					'label' => 'AB-1-BL — Item AB-1',
 				),
 			),
 			$data

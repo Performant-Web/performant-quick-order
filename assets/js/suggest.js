@@ -83,7 +83,7 @@
 					p.alt = '';
 					p.src = x.image;
 				}
-				add( li, 'span', x.sku + ' — ' + x.name );
+				add( li, 'span', x.label );
 				li.onmousedown = ( e ) => e.preventDefault();
 				li.onclick = () => pick( x );
 			} );

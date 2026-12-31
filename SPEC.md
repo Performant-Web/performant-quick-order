@@ -71,14 +71,14 @@ Public facts, from each plugin's wordpress.org listing and the WordPress.org plu
 | Attribute search | **v0.2**: for a variable parent SKU, list its variation SKUs with their attribute values, so the buyer picks one | F13 |
 | Search by product ID, or by Global Unique ID | **v0.3**: the suggestion route also finds an exact product ID or Global Unique ID (F3); the lookup is indexed | §7 |
 | Product images in the search results | **v0.3**: each suggestion shows the product's image, SKU and name in an accessible list (F3) | F3 |
-| Four more label formats for a search result's product name | later; the free and paid split of these is open (§15 question 1) | §7 |
+| Four more label formats for a search result's product name | not doing as formats; a free filter `perfqo_suggestion_label` (v0.3), Mike 2026-12-31, #118 | §7 |
 | An "Add New Row" button | **v0.3**: "Add a row" under the rows, up to the line limit; needs JavaScript (F1) | F1 |
 | Exclude out-of-stock products from search | v0.3: follows WooCommerce's "Hide out of stock items" setting (F3, F13) | §7 |
 | Include hidden products in search | not doing: a hidden product is never suggested (F3) | F3 |
 | A price column, real-time totals, and a switch to hide prices | not doing (v1): prices and totals are the cart's (§7) | §7 |
 | Labels for the columns and button, the number of rows, and turning off the jQuery UI CSS | not doing (v1): one option only (§7); a theme can restyle the `perfqo-` classes | §7, §9 |
 | Include or exclude products, variations or categories; several forms, each with its own shortcode attributes | not doing (v1) | §7 |
-| The prepopulated template; an add to cart button on each row; a choice of cart or checkout after an add; custom success and failure messages | Pro candidate: the free build's settings page lists them as Pro | §4, §7 |
+| The prepopulated template; an add to cart button on each row; a choice of cart or checkout after an add; custom success and failure messages | Pro candidate (Mike, 2026-12-31, #118): the free build's settings page lists them as Pro | §4, §7 |
 
 ## 5. Search keywords
 
@@ -275,7 +275,7 @@ v0.2 adds no setting and no stored data. Form\Renderer, Form\Handler and Message
 
 No tables, no meta, no transients, no cron.
 
-**Hooks and REST:** one route, `GET /performant-quick-order/v1/sku` with `q`; permission callback is `Access` plus a REST nonce; response at most 10 items. The form posts to the same page with a nonce (`perfqo_add`). Filters: `perfqo_max_lines` (default 100, hard cap 500), `perfqo_message` (text, code, line), `perfqo_resolve_sku` (lets another plugin map an extra code to a product id; used by nothing in v0.1). WooCommerce hooks to verify before use (§15): `woocommerce_add_to_cart_validation`, `woocommerce_add_to_cart_sold_individually_found_in_cart`, `wc_get_notices`.
+**Hooks and REST:** one route, `GET /performant-quick-order/v1/sku` with `q`; permission callback is `Access` plus a REST nonce; response at most 10 items. The form posts to the same page with a nonce (`perfqo_add`). Filters: `perfqo_max_lines` (default 100, hard cap 500), `perfqo_message` (text, code, line), `perfqo_resolve_sku` (lets another plugin map an extra code to a product id; used by nothing in v0.1). v0.3 (#118): `perfqo_suggestion_label` (label, sku, name, product id) changes a suggestion's text; each suggestion carries its `label` ("SKU — name" by default; tags stripped; an empty result falls back to the default). WooCommerce hooks to verify before use (§15): `woocommerce_add_to_cart_validation`, `woocommerce_add_to_cart_sold_individually_found_in_cart`, `wc_get_notices`.
 
 **Admin UI:** no screen of our own. The one option sits in WooCommerce → Settings → Products. No menu, no notice.
 
@@ -377,7 +377,7 @@ Edge cases to test: a SKU with trailing spaces; a leading zero lost in a spreads
 
 ## 15. Open questions
 
-1. The developer reads the free build of the closest competitor before the first release and corrects the parity table if it lists a free feature that is missing (§4). **Answered (#100):** read on 2026-12-30 from `woocommerce-bulk-order-form` 3.8.1 (the stable tag, released 2026-12-17; its readme, shortcode handler and settings code). The free build has features the listing read did not show: search by product ID and Global Unique ID, product images in results, four more label formats, an add row button, a price column and totals, labels and row count, excluding out-of-stock products, lists and categories, and several shortcode forms. Each is now a row in §4: later, not doing (v1), or Pro candidate. Nothing was copied; the rows list features only. **Open for Mike:** the free readme lists the four label formats as free, but the settings page lists five label outputs as Pro; and the free code has an add to cart option per row that the settings page also lists as Pro. Both are marked as §4 says, and Mike decides the split.
+1. The developer reads the free build of the closest competitor before the first release and corrects the parity table if it lists a free feature that is missing (§4). **Answered (#100):** read on 2026-12-30 from `woocommerce-bulk-order-form` 3.8.1 (the stable tag, released 2026-12-17; its readme, shortcode handler and settings code). The free build has features the listing read did not show: search by product ID and Global Unique ID, product images in results, four more label formats, an add row button, a price column and totals, labels and row count, excluding out-of-stock products, lists and categories, and several shortcode forms. Each is now a row in §4: later, not doing (v1), or Pro candidate. Nothing was copied; the rows list features only. **Answered (#118, Mike, 2026-12-31):** no label formats, a filter instead (`perfqo_suggestion_label`); the per-row add to cart button stays a Pro candidate; #109 accepted as merged.
 2. WooCommerce's `add_to_cart` returns false and stores the reason as a notice: the developer confirms how to capture that text per line on the current release and the one before it, without leaving notices on the next page.
 3. Whether a cart-fragments plugin refreshes the mini-cart after a full-page POST: the developer tests with the common ones and records the result in the readme.
 4. Whether `wc_product_meta_lookup` has a usable index for prefix search on the SKU column on both supported releases; if not, the developer says what index is needed before any query is written. **Answered (#65):** `wc_product_meta_lookup` has a `sku` index whose first column is `sku` (a 50-character prefix key) on WooCommerce 11.4.1, the dev image's release; `IndexTest` checks it on every WooCommerce in the CI matrix (10.7.1 and 11.3.2) as well, so no index is missing and none is added.

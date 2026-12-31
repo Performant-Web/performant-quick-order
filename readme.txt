@@ -36,6 +36,10 @@ Other messages about the file:
 
 The form page sends no-cache headers and DONOTCACHEPAGE, so page caches that respect them should not store it. A logged-in customer's CSV upload on the form page was tested with a test page cache switched on: the lines reached the cart. Named cache plugins were not installed on the test site, so they were not tested, and neither were host upload limits.
 
+= Can a developer change the suggestion text? =
+
+Yes: the `perfqo_suggestion_label` filter receives the SKU, the product name and the product ID, and returns the text. Tags are stripped, and an empty result shows the default "SKU — name". There is no setting for it.
+
 = Where does "Order again" appear? =
 
 On My Account → Orders, as an "Order again" link on each completed or processing order, and on that order's page in My Account, as an "Order again" button. It does not appear on the thank-you page, in admin screens or in emails. The My Account page is the classic shortcode page; a block-based My Account page was not tested. If an order cannot be ordered again, the message is "You cannot order this again".
@@ -58,6 +62,7 @@ Only when WooCommerce allows it. If WooCommerce → Settings → Products → In
 * In development.
 * SKU suggestions show each product's image, SKU and name in a list that works by keyboard and screen reader, in place of the browser's plain list.
 * SKU suggestions also find a product by its exact ID or Global Unique ID.
+* Developers can change a suggestion's text with the `perfqo_suggestion_label` filter (SKU, name and product ID are passed in). The text is shown as plain text, and there is no setting for it.
 * An "Add a row" button under the form's rows adds an empty row, up to the line limit. Without JavaScript the form keeps its five rows and paste box.
 * Out-of-stock products and variations are left out of suggestions and the variation list when WooCommerce's "Hide out of stock items" setting is ticked.
 
