@@ -1,5 +1,16 @@
 import path from 'path';
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect, Page, Locator } from '@wordpress/e2e-test-utils-playwright';
+
+// The suggestion list must open under its own SKU cell, not wherever the browser would place it
+// after the input. Its left edge has to match the input's (suggest.js sets inset-inline-start:0).
+async function expectListAlignedWithField( page: Page, field: Locator ) {
+	const list = page.getByRole( 'listbox' );
+	await expect( list ).toBeVisible();
+	const [ listBox, fieldBox ] = [ await list.boundingBox(), await field.boundingBox() ];
+	expect( listBox ).not.toBeNull();
+	expect( fieldBox ).not.toBeNull();
+	expect( Math.abs( ( listBox?.x ?? NaN ) - ( fieldBox?.x ?? NaN ) ) ).toBeLessThanOrEqual( 1 );
+}
 
 // SPEC F1, §9 Blocks\Register: the block's main flow. The administrator inserts the block in a page,
 // and a guest orders from that page.
@@ -76,6 +87,7 @@ test.describe( 'SKU suggestions', () => {
 		await expect( first ).toContainText( `${ sku } — ${ name }` );
 		await expect( first.locator( 'img' ) ).toHaveAttribute( 'alt', '' );
 		await expect( field ).toHaveAttribute( 'aria-expanded', 'true' );
+		await expectListAlignedWithField( page, field );
 
 		await field.press( 'ArrowDown' );
 		await expect( field ).toHaveAttribute( 'aria-activedescendant', ( await first.getAttribute( 'id' ) ) ?? '' );
@@ -123,6 +135,7 @@ test.describe( 'Add a row', () => {
 		const seventh = page.getByRole( 'combobox', { name: 'SKU, line 7' } );
 		await expect( seventh ).toBeFocused();
 		await seventh.fill( sku );
+		await expectListAlignedWithField( page, seventh );
 		await page.getByLabel( 'Quantity, line 7' ).fill( '3' );
 		await page.getByRole( 'button', { name: 'Add all to cart' } ).click();
 

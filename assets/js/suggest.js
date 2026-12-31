@@ -42,7 +42,7 @@
 		let ctl;
 		set( ul, { id, role: 'listbox' } );
 		ul.style.cssText =
-			'position:absolute;z-index:9;margin:0;padding:0;list-style:none;background:Canvas;color:CanvasText;border:1px solid;max-height:20em;overflow:auto;width:max-content;max-width:90vw';
+			'position:absolute;inset-inline-start:0;z-index:9;margin:0;padding:0;list-style:none;background:Canvas;color:CanvasText;border:1px solid;max-height:20em;overflow:auto;width:max-content;max-width:90vw';
 		i.parentNode.style.position = 'relative';
 		i.after( ul );
 		set( i, {
