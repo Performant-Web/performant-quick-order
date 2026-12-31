@@ -33,7 +33,7 @@ const ROUTES: Route[] = [
 		path: '/?rest_route=/performant-quick-order/v1/sku&q=PERF-25000',
 		baseline: '/?rest_route=/performant-quick-order/v1/sku&q=P',
 		maxQueries: 1,
-		shape: ( body ) => expect( body ).toEqual( [ { sku: 'PERF-25000', name: 'Perf product 25000', type: 'simple', image: '' } ] ),
+		shape: ( body ) => expect( body ).toEqual( [ { sku: 'PERF-25000', name: 'Perf product 25000', type: 'simple', image: '', label: 'PERF-25000 — Perf product 25000' } ] ),
 	},
 	{
 		name: 'variation list, PERF-VAR',

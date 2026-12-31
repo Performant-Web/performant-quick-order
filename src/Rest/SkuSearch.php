@@ -71,7 +71,7 @@ final class SkuSearch {
 	 * Answer a search.
 	 *
 	 * @param WP_REST_Request $request The request.
-	 * @return array<int,array{sku:string,name:string,type:string,image:string}>
+	 * @return array<int,array{sku:string,name:string,type:string,image:string,label:string}>
 	 */
 	public static function handle( WP_REST_Request $request ): array {
 		$q = (string) $request->get_param( 'q' );
@@ -87,7 +87,7 @@ final class SkuSearch {
 		// and not Hidden (both exclusion terms) on the product or the variation's parent.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT l.sku, p.post_title AS name, p.post_type AS type, ( SELECT t.slug FROM {$wpdb->term_relationships} tr
+				"SELECT l.sku, l.product_id, p.post_title AS name, p.post_type AS type, ( SELECT t.slug FROM {$wpdb->term_relationships} tr
 					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_type'
 					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
 					WHERE tr.object_id = p.ID LIMIT 1 ) AS product_type,
@@ -131,9 +131,24 @@ final class SkuSearch {
 				'name'  => (string) $row['name'],
 				'type'  => self::type_of( $row ),
 				'image' => self::image_of( $row ),
+				'label' => self::label_of( $row ),
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * The text a suggestion shows: "SKU — name", unless the perfqo_suggestion_label filter changes it. Tags are stripped, so the
+	 * label is always text, never HTML; a filter that returns nothing but whitespace falls back to "SKU — name".
+	 *
+	 * @param array<string,mixed> $row A row from the query: sku, name and product_id.
+	 */
+	private static function label_of( array $row ): string {
+		$sku   = (string) $row['sku'];
+		$name  = (string) $row['name'];
+		$label = (string) apply_filters( 'perfqo_suggestion_label', $sku . ' — ' . $name, $sku, $name, (int) $row['product_id'] );
+		$label = trim( wp_strip_all_tags( $label ) );
+		return '' === $label ? $sku . ' — ' . $name : $label;
 	}
 
 	/**
