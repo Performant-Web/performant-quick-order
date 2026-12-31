@@ -268,14 +268,12 @@ class SkuSearchTest extends WP_UnitTestCase {
 	 * An exact Global Unique ID is suggested first.
 	 */
 	public function test_global_unique_id_matches_first(): void {
-		if ( ! method_exists( 'WC_Product', 'set_global_unique_id' ) ) {
-			$this->markTestSkipped( 'This WooCommerce has no Global Unique ID.' );
-		}
+		$this->assertTrue( method_exists( 'WC_Product', 'set_global_unique_id' ), 'WooCommerce must provide Global Unique ID (IndexTest checks the column).' );
 		$this->simple( '0123-A' );
+		$this->simple( '0123456789012-X' ); // A decoy whose SKU starts with the GUID: it matches by prefix, so it must come second.
 		$this->with_guid( $this->simple( 'ZZ-GTIN' ), '0123456789012' );
 		$data = $this->search( '0123456789012' )->get_data();
-		$this->assertSame( array( 'ZZ-GTIN' ), wp_list_pluck( $data, 'sku' ) );
-		$this->assertSame( 'ZZ-GTIN', $this->search( '0123456789012' )->get_data()[0]['sku'] );
+		$this->assertSame( array( 'ZZ-GTIN', '0123456789012-X' ), wp_list_pluck( $data, 'sku' ) );
 	}
 
 	/**
@@ -288,10 +286,9 @@ class SkuSearchTest extends WP_UnitTestCase {
 		foreach ( array( $no_sku, $draft, $hidden ) as $p ) {
 			$this->assertSame( array(), $this->search( (string) $p->get_id() )->get_data() );
 		}
-		if ( method_exists( 'WC_Product', 'set_global_unique_id' ) ) {
-			$this->with_guid( $hidden, '9990001112223' );
-			$this->assertSame( array(), $this->search( '9990001112223' )->get_data() );
-		}
+		$this->assertTrue( method_exists( 'WC_Product', 'set_global_unique_id' ), 'WooCommerce must provide Global Unique ID (IndexTest checks the column).' );
+		$this->with_guid( $hidden, '9990001112223' );
+		$this->assertSame( array(), $this->search( '9990001112223' )->get_data() );
 	}
 
 	/**

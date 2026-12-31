@@ -92,14 +92,17 @@ final class SkuSearch {
 					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
 					WHERE tr.object_id = p.ID LIMIT 1 ) AS product_type,
 					COALESCE( NULLIF( NULLIF( tm.meta_value, '' ), '0' ), NULLIF( NULLIF( ptm.meta_value, '' ), '0' ) ) AS image_id, am.meta_value AS image_meta
-				FROM {$wpdb->wc_product_meta_lookup} l
+				FROM ( SELECT product_id FROM {$wpdb->wc_product_meta_lookup} WHERE sku LIKE %s
+					UNION SELECT product_id FROM {$wpdb->wc_product_meta_lookup} WHERE product_id = %d
+					UNION SELECT product_id FROM {$wpdb->wc_product_meta_lookup} WHERE global_unique_id = %s ) m
+				INNER JOIN {$wpdb->wc_product_meta_lookup} l ON l.product_id = m.product_id
 				INNER JOIN {$wpdb->posts} p ON p.ID = l.product_id
 				INNER JOIN {$wpdb->posts} pp ON pp.ID = IF( p.post_type = 'product_variation', p.post_parent, p.ID )
 					LEFT JOIN {$wpdb->postmeta} tm ON tm.post_id = p.ID AND tm.meta_key = '_thumbnail_id'
 					LEFT JOIN {$wpdb->postmeta} ptm ON ptm.post_id = pp.ID AND ptm.meta_key = '_thumbnail_id'
 					LEFT JOIN {$wpdb->postmeta} am ON am.meta_key = '_wp_attachment_metadata'
 						AND am.post_id = COALESCE( NULLIF( NULLIF( tm.meta_value, '' ), '0' ), NULLIF( NULLIF( ptm.meta_value, '' ), '0' ) )
-				WHERE ( l.sku = %s OR l.sku LIKE %s OR l.product_id = %d OR l.global_unique_id = %s ) AND l.sku <> ''
+				WHERE l.sku <> ''
 				AND p.post_status = 'publish' AND pp.post_status = 'publish'
 				AND ( p.post_type = 'product_variation' OR ( p.post_type = 'product' AND EXISTS (
 					SELECT 1 FROM {$wpdb->term_relationships} tr
@@ -112,7 +115,6 @@ final class SkuSearch {
 					WHERE vr.object_id = pp.ID ) < 2
 				AND ( %d = 1 OR l.stock_status IS NULL OR l.stock_status <> 'outofstock' )
 				ORDER BY ( l.product_id = %d OR l.global_unique_id = %s ) DESC, l.sku ASC LIMIT %d",
-				$q,
 				$wpdb->esc_like( $q ) . '%',
 				$id,
 				$q,
