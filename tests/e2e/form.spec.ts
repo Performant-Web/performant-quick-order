@@ -1,15 +1,31 @@
 import path from 'path';
 import { test, expect, Page, Locator } from '@wordpress/e2e-test-utils-playwright';
 
-// The suggestion list must open under its own SKU cell, not wherever the browser would place it
-// after the input. Its left edge has to match the input's (suggest.js sets inset-inline-start:0).
-async function expectListAlignedWithField( page: Page, field: Locator ) {
+// Gives every SKU cell left padding, so the input sits 40 px inside the cell's padding edge. Without
+// that, the browser's static position and suggest.js's inset-inline-start:0 land on different
+// edges, and the position check below can tell the fix from its absence.
+async function padSkuCells( page: Page ) {
+	await page.addStyleTag( {
+		content: '.perfqo-rows td:has(> input[name="perfqo_sku[]"]) { padding-inline-start: 40px !important; }',
+	} );
+}
+
+// The suggestion list opens in its SKU cell, at the cell's padding edge (suggest.js sets
+// position:relative on the cell and inset-inline-start:0 on the list). It must not sit where the
+// browser would place it after the input, which is 40 px further in.
+async function expectListAtCellPaddingEdge( page: Page, field: Locator ) {
 	const list = page.getByRole( 'listbox' );
 	await expect( list ).toBeVisible();
-	const [ listBox, fieldBox ] = [ await list.boundingBox(), await field.boundingBox() ];
+	const listBox = await list.boundingBox();
+	const fieldBox = await field.boundingBox();
 	expect( listBox ).not.toBeNull();
 	expect( fieldBox ).not.toBeNull();
-	expect( Math.abs( ( listBox?.x ?? NaN ) - ( fieldBox?.x ?? NaN ) ) ).toBeLessThanOrEqual( 1 );
+	const cellPaddingEdge = await field.evaluate( ( el: HTMLElement ) => {
+		const cell = el.parentElement as HTMLElement;
+		return cell.getBoundingClientRect().left + cell.clientLeft;
+	} );
+	expect( Math.abs( ( listBox?.x ?? NaN ) - cellPaddingEdge ) ).toBeLessThanOrEqual( 1 );
+	expect( ( fieldBox?.x ?? NaN ) - ( listBox?.x ?? NaN ) ).toBeGreaterThanOrEqual( 30 );
 }
 
 // SPEC F1, §9 Blocks\Register: the block's main flow. The administrator inserts the block in a page,
@@ -82,12 +98,13 @@ test.describe( 'SKU suggestions', () => {
 		await page.goto( pageLink );
 		const field = page.getByRole( 'combobox', { name: 'SKU, line 1' } );
 
+		await padSkuCells( page );
 		await field.pressSequentially( sku.slice( 0, -2 ) );
 		const first = page.getByRole( 'listbox' ).getByRole( 'option' ).first();
 		await expect( first ).toContainText( `${ sku } — ${ name }` );
 		await expect( first.locator( 'img' ) ).toHaveAttribute( 'alt', '' );
 		await expect( field ).toHaveAttribute( 'aria-expanded', 'true' );
-		await expectListAlignedWithField( page, field );
+		await expectListAtCellPaddingEdge( page, field );
 
 		await field.press( 'ArrowDown' );
 		await expect( field ).toHaveAttribute( 'aria-activedescendant', ( await first.getAttribute( 'id' ) ) ?? '' );
@@ -127,6 +144,7 @@ test.describe( 'Add a row', () => {
 		const page = await context.newPage();
 		await page.goto( pageLink );
 
+		await padSkuCells( page );
 		const add = page.getByRole( 'button', { name: 'Add a row' } );
 		await add.click();
 		await add.click();
@@ -135,7 +153,7 @@ test.describe( 'Add a row', () => {
 		const seventh = page.getByRole( 'combobox', { name: 'SKU, line 7' } );
 		await expect( seventh ).toBeFocused();
 		await seventh.fill( sku );
-		await expectListAlignedWithField( page, seventh );
+		await expectListAtCellPaddingEdge( page, seventh );
 		await page.getByLabel( 'Quantity, line 7' ).fill( '3' );
 		await page.getByRole( 'button', { name: 'Add all to cart' } ).click();
 
