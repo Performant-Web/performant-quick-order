@@ -262,8 +262,7 @@ class ButtonTest extends WP_UnitTestCase {
 		Button::render_summary();
 		$this->assertSame( '', ob_get_clean() );
 
-		$result = new \ReflectionProperty( Reorder::class, 'result' );
-		$result->setAccessible( true );
+		$result = perfqo_accessible( new \ReflectionProperty( Reorder::class, 'result' ) );
 		$result->setValue(
 			null,
 			array(
